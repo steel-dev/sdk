@@ -23,7 +23,7 @@ repositories {
 }
 
 dependencies {
-    implementation("dev.steel:steel-java:0.24.0")
+    implementation("dev.steel:steel-java:0.25.0")
 }
 ```
 
@@ -35,7 +35,7 @@ Maven reads the local repository by default.
 <dependency>
   <groupId>dev.steel</groupId>
   <artifactId>steel-java</artifactId>
-  <version>0.24.0</version>
+  <version>0.25.0</version>
 </dependency>
 ```
 

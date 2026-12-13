@@ -23,6 +23,8 @@ import dev.steel.api.models.sessions.SessionListPageAsync
 import dev.steel.api.models.sessions.SessionListParams
 import dev.steel.api.models.sessions.SessionLiveDetailsParams
 import dev.steel.api.models.sessions.SessionLiveDetailsResponse
+import dev.steel.api.models.sessions.SessionLiveStreamParams
+import dev.steel.api.models.sessions.SessionLiveStreamResponse
 import dev.steel.api.models.sessions.SessionLogsParams
 import dev.steel.api.models.sessions.SessionLogsResponse
 import dev.steel.api.models.sessions.SessionReleaseAllParams
@@ -257,7 +259,9 @@ interface SessionServiceAsync {
 
     /**
      * Returns the finalized cost of a released session as an exact amount in US dollars (e.g.
-     * 0.031905), suitable for precise billing passthrough.
+     * 0.031905), suitable for precise billing passthrough. Returns 409 while the session is live,
+     * and 409 with code cost_not_finalized for a few seconds after release until final usage is
+     * written; retry on that code.
      */
     suspend fun cost(params: SessionCostParams, requestOptions: RequestOptions): SessionCostResponse
 
@@ -346,6 +350,41 @@ interface SessionServiceAsync {
     /** @see liveDetails */
     suspend fun liveDetails(params: SessionLiveDetailsParams): SessionLiveDetailsResponse =
         liveDetails(params, RequestOptions.none())
+
+    /** @see liveStream */
+    suspend fun liveStream(
+        id: String,
+        params: SessionLiveStreamParams,
+        requestOptions: RequestOptions,
+    ): SessionLiveStreamResponse = liveStream(params.toBuilder().id(id).build(), requestOptions)
+
+    /** @see liveStream */
+    suspend fun liveStream(id: String, params: SessionLiveStreamParams): SessionLiveStreamResponse =
+        liveStream(id, params, RequestOptions.none())
+
+    /** @see liveStream */
+    suspend fun liveStream(id: String): SessionLiveStreamResponse =
+        liveStream(id, SessionLiveStreamParams.none())
+
+    /** @see liveStream */
+    suspend fun liveStream(id: String, requestOptions: RequestOptions): SessionLiveStreamResponse =
+        liveStream(id, SessionLiveStreamParams.none(), requestOptions)
+
+    /**
+     * Returns read-only access to a running session's live video over WebRTC (WHEP). Use it to show
+     * the browser in your own player. The token is view-only and expires after 15 minutes. A
+     * connected stream keeps playing after that; call this endpoint again for a new token when you
+     * start or restart a stream. Send input over your own CDP connection. No ICE servers are
+     * returned, so bring your own TURN server if your network needs one.
+     */
+    suspend fun liveStream(
+        params: SessionLiveStreamParams,
+        requestOptions: RequestOptions,
+    ): SessionLiveStreamResponse
+
+    /** @see liveStream */
+    suspend fun liveStream(params: SessionLiveStreamParams): SessionLiveStreamResponse =
+        liveStream(params, RequestOptions.none())
 
     /** @see logs */
     suspend fun logs(
@@ -737,7 +776,9 @@ interface SessionServiceAsync {
 
         /**
          * Returns the finalized cost of a released session as an exact amount in US dollars (e.g.
-         * 0.031905), suitable for precise billing passthrough.
+         * 0.031905), suitable for precise billing passthrough. Returns 409 while the session is
+         * live, and 409 with code cost_not_finalized for a few seconds after release until final
+         * usage is written; retry on that code.
          */
         suspend fun cost(
             params: SessionCostParams,
@@ -842,6 +883,49 @@ interface SessionServiceAsync {
         suspend fun liveDetails(
             params: SessionLiveDetailsParams
         ): HttpResponseFor<SessionLiveDetailsResponse> = liveDetails(params, RequestOptions.none())
+
+        /** @see liveStream */
+        suspend fun liveStream(
+            id: String,
+            params: SessionLiveStreamParams,
+            requestOptions: RequestOptions,
+        ): HttpResponseFor<SessionLiveStreamResponse> =
+            liveStream(params.toBuilder().id(id).build(), requestOptions)
+
+        /** @see liveStream */
+        suspend fun liveStream(
+            id: String,
+            params: SessionLiveStreamParams,
+        ): HttpResponseFor<SessionLiveStreamResponse> =
+            liveStream(id, params, RequestOptions.none())
+
+        /** @see liveStream */
+        suspend fun liveStream(id: String): HttpResponseFor<SessionLiveStreamResponse> =
+            liveStream(id, SessionLiveStreamParams.none())
+
+        /** @see liveStream */
+        suspend fun liveStream(
+            id: String,
+            requestOptions: RequestOptions,
+        ): HttpResponseFor<SessionLiveStreamResponse> =
+            liveStream(id, SessionLiveStreamParams.none(), requestOptions)
+
+        /**
+         * Returns read-only access to a running session's live video over WebRTC (WHEP). Use it to
+         * show the browser in your own player. The token is view-only and expires after 15 minutes.
+         * A connected stream keeps playing after that; call this endpoint again for a new token
+         * when you start or restart a stream. Send input over your own CDP connection. No ICE
+         * servers are returned, so bring your own TURN server if your network needs one.
+         */
+        suspend fun liveStream(
+            params: SessionLiveStreamParams,
+            requestOptions: RequestOptions,
+        ): HttpResponseFor<SessionLiveStreamResponse>
+
+        /** @see liveStream */
+        suspend fun liveStream(
+            params: SessionLiveStreamParams
+        ): HttpResponseFor<SessionLiveStreamResponse> = liveStream(params, RequestOptions.none())
 
         /** @see logs */
         suspend fun logs(

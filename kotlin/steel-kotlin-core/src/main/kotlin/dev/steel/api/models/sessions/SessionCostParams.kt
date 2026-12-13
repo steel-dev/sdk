@@ -8,7 +8,9 @@ import kotlin.io.path.name
 
 /**
  * Returns the finalized cost of a released session as an exact amount in US dollars (e.g.
- * 0.031905), suitable for precise billing passthrough.
+ * 0.031905), suitable for precise billing passthrough. Returns 409 while the session is live, and
+ * 409 with code cost_not_finalized for a few seconds after release until final usage is written;
+ * retry on that code.
  */
 class SessionCostParams
 private constructor(

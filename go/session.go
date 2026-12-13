@@ -82,7 +82,9 @@ type SessionNewParams struct {
 	// Enable experimental features for the session.
 	ExperimentalFeatures param.Field[[]string] `json:"experimentalFeatures"`
 	// Array of extension IDs to install in the session. Use ['all_ext'] to install
-	// all uploaded extensions.
+	// all uploaded extensions. With ['all_ext'], if several uploads share a name,
+	// only the most recently uploaded one is installed. A session can load at most
+	// 5 extensions.
 	ExtensionIDs param.Field[[]string] `json:"extensionIds"`
 	// Launch the browser in fullscreen mode, covering the full screen with no
 	// Chrome UI. Default is false.
@@ -127,9 +129,11 @@ type SessionNewParams struct {
 	// Record the headful session for playback after it ends. Default is true.
 	// Disabling recording does not affect live WHEP viewing.
 	Recording param.Field[bool] `json:"recording"`
-	// The desired region for the session. Available: us-east, us-west, us-central,
-	// eu-west, eu-central, ap-northeast, ap-southeast, sa-east. Legacy codes (iad,
-	// lax, ord) are also accepted.
+	// The desired region for the session. Sessions are only scheduled in regions
+	// with live capacity; any other region returns 400 listing the regions
+	// available right now. Recognized codes: us-east, us-west, us-central, eu-west,
+	// eu-central, ap-northeast, ap-southeast, sa-east. Legacy codes (iad, lax, ord)
+	// are also accepted.
 	Region param.Field[interface{}] `json:"region"`
 	// Session context data to be used in the created session. Sessions will start
 	// with an empty context by default.
@@ -140,7 +144,16 @@ type SessionNewParams struct {
 	SessionID param.Field[string] `json:"sessionId" format:"uuid"`
 	// Enable automatic captcha solving. Default is false.
 	SolveCaptcha param.Field[bool] `json:"solveCaptcha"`
-	// Stealth configuration for the session
+	// Stealth for the session. `true` uses the Stealth browser with human-like
+	// input and automatic CAPTCHA solving. `false` turns all three off and applies
+	// no fingerprint. An object changes only the settings it names and keeps the
+	// rest of `true`, e.g. `{ autoCaptchaSolving: false }`. When omitted, verified
+	// organizations get `true`, except that a reused profile keeps the browser it
+	// was saved with.
+	Stealth param.Field[SessionNewParamsStealthUnion] `json:"stealth"`
+	// Deprecated. Use `stealth` instead; this stops working on 2027-03-09. Until
+	// then, a request that sets any of these fields keeps the browser it got before
+	// and `stealth` is ignored. `humanizeInteractions` is on unless set to false.
 	StealthConfig param.Field[SessionNewParamsStealthConfig] `json:"stealthConfig"`
 	// Session timeout duration in milliseconds. Default is 300000 (5 minutes). On
 	// Launch and Scale, a value over the plan's maximum runs at the maximum; the
@@ -495,15 +508,45 @@ func (r SessionNewParamsSessionContextIndexedDBDataRecordBlobFile) MarshalJSON()
 	return apijson.MarshalRoot(r)
 }
 
-// Stealth configuration for the session
+// Stealth for the session. `true` uses the Stealth browser with human-like
+// input and automatic CAPTCHA solving. `false` turns all three off and applies
+// no fingerprint. An object changes only the settings it names and keeps the
+// rest of `true`, e.g. `{ autoCaptchaSolving: false }`. When omitted, verified
+// organizations get `true`, except that a reused profile keeps the browser it
+// was saved with.
+// Satisfied by [shared.UnionBool], [SessionNewParamsStealthOptions].
+type SessionNewParamsStealthUnion interface {
+	ImplementsSessionNewParamsStealthUnion()
+}
+
+type SessionNewParamsStealthOptions struct {
+	// Solve CAPTCHAs as soon as they are detected; when false, start solving with
+	// the solve endpoints. Applies only when `solveCaptcha` is on. Default true.
+	AutoCaptchaSolving param.Field[bool] `json:"autoCaptchaSolving"`
+	// Move the mouse and type the way a person does. Default true.
+	HumanizeInteractions param.Field[bool] `json:"humanizeInteractions"`
+	// Apply no fingerprint, and launch without stealth instead of in the Stealth
+	// browser. Default false.
+	SkipFingerprintInjection param.Field[bool] `json:"skipFingerprintInjection"`
+}
+
+func (r SessionNewParamsStealthOptions) MarshalJSON() (data []byte, err error) {
+	return apijson.MarshalRoot(r)
+}
+
+func (r SessionNewParamsStealthOptions) ImplementsSessionNewParamsStealthUnion() {}
+
+// Deprecated. Use `stealth` instead; this stops working on 2027-03-09. Until
+// then, a request that sets any of these fields keeps the browser it got before
+// and `stealth` is ignored. `humanizeInteractions` is on unless set to false.
 type SessionNewParamsStealthConfig struct {
 	// When true, captchas will be automatically solved when detected. When false,
 	// use the solve endpoints to manually initiate solving.
 	AutoCaptchaSolving param.Field[bool] `json:"autoCaptchaSolving"`
 	// This flag will make the browser act more human-like by moving the mouse in a
-	// more natural way.
+	// more natural way. Defaults to true.
 	HumanizeInteractions param.Field[bool] `json:"humanizeInteractions"`
-	// This flag will skip the fingerprint generation for the session.
+	// Skips fingerprint injection for the session.
 	SkipFingerprintInjection param.Field[bool] `json:"skipFingerprintInjection"`
 }
 
@@ -673,6 +716,9 @@ type SessionslistSession struct {
 	Signals []SessionslistSessionSignal `json:"signals" api:"required"`
 	// Status of the session
 	Status SessionslistSessionStatus `json:"status" api:"required"`
+	// The stealth settings the session ran with. `browserMode` says whether it used
+	// the Stealth browser.
+	Stealth SessionslistSessionStealth `json:"stealth" api:"required"`
 	// Session timeout duration in milliseconds
 	Timeout int64 `json:"timeout" api:"required"`
 	// URL for the session's WebSocket connection
@@ -714,7 +760,7 @@ type SessionslistSession struct {
 	ReleaseReason SessionslistSessionReleaseReason `json:"releaseReason" api:"nullable"`
 	// Indicates if captcha solving is enabled
 	SolveCaptcha bool `json:"solveCaptcha"`
-	// Stealth configuration for the session
+	// Deprecated. Read `stealth` instead; this field is removed on 2027-03-09.
 	StealthConfig SessionslistSessionStealthConfig `json:"stealthConfig"`
 	// User agent string used in the session
 	UserAgent string                  `json:"userAgent"`
@@ -738,6 +784,7 @@ type sessionslistSessionJSON struct {
 	SessionViewerURL  apijson.Field
 	Signals           apijson.Field
 	Status            apijson.Field
+	Stealth           apijson.Field
 	Timeout           apijson.Field
 	WebsocketURL      apijson.Field
 	DebugConfig       apijson.Field
@@ -894,6 +941,38 @@ func (r SessionslistSessionStatus) IsKnown() bool {
 	return false
 }
 
+// The stealth settings the session ran with. `browserMode` says whether it used
+// the Stealth browser.
+type SessionslistSessionStealth struct {
+	// Solve CAPTCHAs as soon as they are detected; when false, start solving with
+	// the solve endpoints. Applies only when `solveCaptcha` is on. Default true.
+	AutoCaptchaSolving bool `json:"autoCaptchaSolving" api:"required"`
+	// Move the mouse and type the way a person does. Default true.
+	HumanizeInteractions bool `json:"humanizeInteractions" api:"required"`
+	// Apply no fingerprint, and launch without stealth instead of in the Stealth
+	// browser. Default false.
+	SkipFingerprintInjection bool                           `json:"skipFingerprintInjection" api:"required"`
+	JSON                     sessionslistSessionStealthJSON `json:"-"`
+}
+
+// sessionslistSessionStealthJSON contains the JSON metadata for the struct
+// [SessionslistSessionStealth]
+type sessionslistSessionStealthJSON struct {
+	AutoCaptchaSolving       apijson.Field
+	HumanizeInteractions     apijson.Field
+	SkipFingerprintInjection apijson.Field
+	raw                      string
+	ExtraFields              map[string]apijson.Field
+}
+
+func (r *SessionslistSessionStealth) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r sessionslistSessionStealthJSON) RawJSON() string {
+	return r.raw
+}
+
 // Configuration for the debug URL and session viewer. Controls interaction
 // capabilities and cursor visibility.
 type SessionslistSessionDebugConfig struct {
@@ -988,15 +1067,15 @@ func (r SessionslistSessionReleaseReason) IsKnown() bool {
 	return false
 }
 
-// Stealth configuration for the session
+// Deprecated. Read `stealth` instead; this field is removed on 2027-03-09.
 type SessionslistSessionStealthConfig struct {
 	// When true, captchas will be automatically solved when detected. When false,
 	// use the solve endpoints to manually initiate solving.
 	AutoCaptchaSolving bool `json:"autoCaptchaSolving"`
 	// This flag will make the browser act more human-like by moving the mouse in a
-	// more natural way
+	// more natural way. Defaults to true.
 	HumanizeInteractions bool `json:"humanizeInteractions"`
-	// This flag will skip the fingerprint generation for the session.
+	// Skips fingerprint injection for the session.
 	SkipFingerprintInjection bool                                 `json:"skipFingerprintInjection"`
 	JSON                     sessionslistSessionStealthConfigJSON `json:"-"`
 }
@@ -2915,7 +2994,9 @@ func (r *SessionService) Context(ctx context.Context, id string, opts ...option.
 }
 
 // Returns the finalized cost of a released session as an exact amount in US
-// dollars (e.g. 0.031905), suitable for precise billing passthrough.
+// dollars (e.g. 0.031905), suitable for precise billing passthrough. Returns
+// 409 while the session is live, and 409 with code cost_not_finalized for a few
+// seconds after release until final usage is written; retry on that code.
 func (r *SessionService) Cost(ctx context.Context, id string, opts ...option.RequestOption) (res *SessionCostResponse, err error) {
 	opts = slices.Concat(r.Options, opts)
 	if id == "" {
@@ -3217,6 +3298,58 @@ func (r *SessionLiveDetailsResponsePage) UnmarshalJSON(data []byte) (err error) 
 }
 
 func (r sessionLiveDetailsResponsePageJSON) RawJSON() string {
+	return r.raw
+}
+
+// Returns read-only access to a running session's live video over WebRTC
+// (WHEP). Use it to show the browser in your own player. The token is view-only
+// and expires after 15 minutes. A connected stream keeps playing after that;
+// call this endpoint again for a new token when you start or restart a stream.
+// Send input over your own CDP connection. No ICE servers are returned, so
+// bring your own TURN server if your network needs one.
+func (r *SessionService) LiveStream(ctx context.Context, id string, opts ...option.RequestOption) (res *SessionLiveStreamResponse, err error) {
+	opts = slices.Concat(r.Options, opts)
+	if id == "" {
+		err = errors.New("missing required id parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("v1/sessions/%s/live-stream", url.PathEscape(id))
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, nil, &res, opts...)
+	return res, err
+}
+
+// Read-only access to a running session's live video
+type SessionLiveStreamResponse struct {
+	// View-only token for the WHEP endpoint. It can't send input or fetch Steel's
+	// ICE servers.
+	Token string `json:"token" api:"required"`
+	// When the token expires (ISO 8601). A stream that is already connected keeps
+	// playing after this time. Call the endpoint again for a new token.
+	ExpiresAt string `json:"expiresAt" api:"required"`
+	// Session ID
+	SessionID string `json:"sessionId" api:"required" format:"uuid"`
+	// WHEP endpoint for the session's live video. POST an SDP offer here with the
+	// token as a Bearer token to receive the stream.
+	WhepURL string                        `json:"whepUrl" api:"required"`
+	JSON    sessionLiveStreamResponseJSON `json:"-"`
+}
+
+// sessionLiveStreamResponseJSON contains the JSON metadata for the struct
+// [SessionLiveStreamResponse]
+type sessionLiveStreamResponseJSON struct {
+	Token       apijson.Field
+	ExpiresAt   apijson.Field
+	SessionID   apijson.Field
+	WhepURL     apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *SessionLiveStreamResponse) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r sessionLiveStreamResponseJSON) RawJSON() string {
 	return r.raw
 }
 
@@ -7477,6 +7610,9 @@ type Session struct {
 	Signals []SessionSignal `json:"signals" api:"required"`
 	// Status of the session
 	Status SessionStatus `json:"status" api:"required"`
+	// The stealth settings the session ran with. `browserMode` says whether it used
+	// the Stealth browser.
+	Stealth SessionStealth `json:"stealth" api:"required"`
 	// Session timeout duration in milliseconds
 	Timeout int64 `json:"timeout" api:"required"`
 	// URL for the session's WebSocket connection
@@ -7518,7 +7654,7 @@ type Session struct {
 	ReleaseReason SessionReleaseReason `json:"releaseReason" api:"nullable"`
 	// Indicates if captcha solving is enabled
 	SolveCaptcha bool `json:"solveCaptcha"`
-	// Stealth configuration for the session
+	// Deprecated. Read `stealth` instead; this field is removed on 2027-03-09.
 	StealthConfig SessionStealthConfig `json:"stealthConfig"`
 	// User agent string used in the session
 	UserAgent string      `json:"userAgent"`
@@ -7541,6 +7677,7 @@ type sessionJSON struct {
 	SessionViewerURL  apijson.Field
 	Signals           apijson.Field
 	Status            apijson.Field
+	Stealth           apijson.Field
 	Timeout           apijson.Field
 	WebsocketURL      apijson.Field
 	DebugConfig       apijson.Field
@@ -7697,6 +7834,37 @@ func (r SessionStatus) IsKnown() bool {
 	return false
 }
 
+// The stealth settings the session ran with. `browserMode` says whether it used
+// the Stealth browser.
+type SessionStealth struct {
+	// Solve CAPTCHAs as soon as they are detected; when false, start solving with
+	// the solve endpoints. Applies only when `solveCaptcha` is on. Default true.
+	AutoCaptchaSolving bool `json:"autoCaptchaSolving" api:"required"`
+	// Move the mouse and type the way a person does. Default true.
+	HumanizeInteractions bool `json:"humanizeInteractions" api:"required"`
+	// Apply no fingerprint, and launch without stealth instead of in the Stealth
+	// browser. Default false.
+	SkipFingerprintInjection bool               `json:"skipFingerprintInjection" api:"required"`
+	JSON                     sessionStealthJSON `json:"-"`
+}
+
+// sessionStealthJSON contains the JSON metadata for the struct [SessionStealth]
+type sessionStealthJSON struct {
+	AutoCaptchaSolving       apijson.Field
+	HumanizeInteractions     apijson.Field
+	SkipFingerprintInjection apijson.Field
+	raw                      string
+	ExtraFields              map[string]apijson.Field
+}
+
+func (r *SessionStealth) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r sessionStealthJSON) RawJSON() string {
+	return r.raw
+}
+
 // Configuration for the debug URL and session viewer. Controls interaction
 // capabilities and cursor visibility.
 type SessionDebugConfig struct {
@@ -7791,15 +7959,15 @@ func (r SessionReleaseReason) IsKnown() bool {
 	return false
 }
 
-// Stealth configuration for the session
+// Deprecated. Read `stealth` instead; this field is removed on 2027-03-09.
 type SessionStealthConfig struct {
 	// When true, captchas will be automatically solved when detected. When false,
 	// use the solve endpoints to manually initiate solving.
 	AutoCaptchaSolving bool `json:"autoCaptchaSolving"`
 	// This flag will make the browser act more human-like by moving the mouse in a
-	// more natural way
+	// more natural way. Defaults to true.
 	HumanizeInteractions bool `json:"humanizeInteractions"`
-	// This flag will skip the fingerprint generation for the session.
+	// Skips fingerprint injection for the session.
 	SkipFingerprintInjection bool                     `json:"skipFingerprintInjection"`
 	JSON                     sessionStealthConfigJSON `json:"-"`
 }

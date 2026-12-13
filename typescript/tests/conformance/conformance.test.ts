@@ -722,6 +722,7 @@ describe('conformance', () => {
         },
         sessionId: '182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e',
         solveCaptcha: true,
+        stealth: true,
         stealthConfig: {
           autoCaptchaSolving: true,
           humanizeInteractions: true,
@@ -1153,6 +1154,26 @@ describe('conformance', () => {
   test('sessions.live_details/escaped', () =>
     conform('sessions.live_details/escaped', make, async (client) =>
       client.sessions.liveDetails('a b/c?d#e%f+g&h=i é'),
+    ));
+
+  test('sessions.live_stream/full', () =>
+    conform('sessions.live_stream/full', make, async (client) =>
+      client.sessions.liveStream('182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e'),
+    ));
+
+  test('sessions.live_stream/required', () =>
+    conform('sessions.live_stream/required', make, async (client) =>
+      client.sessions.liveStream('182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e'),
+    ));
+
+  test('sessions.live_stream/nulls', () =>
+    conform('sessions.live_stream/nulls', make, async (client) =>
+      client.sessions.liveStream('182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e'),
+    ));
+
+  test('sessions.live_stream/escaped', () =>
+    conform('sessions.live_stream/escaped', make, async (client) =>
+      client.sessions.liveStream('a b/c?d#e%f+g&h=i é'),
     ));
 
   test('sessions.logs/full', () =>

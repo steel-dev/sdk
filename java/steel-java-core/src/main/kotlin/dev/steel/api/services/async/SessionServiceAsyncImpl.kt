@@ -33,6 +33,8 @@ import dev.steel.api.models.sessions.SessionListPageAsync
 import dev.steel.api.models.sessions.SessionListParams
 import dev.steel.api.models.sessions.SessionLiveDetailsParams
 import dev.steel.api.models.sessions.SessionLiveDetailsResponse
+import dev.steel.api.models.sessions.SessionLiveStreamParams
+import dev.steel.api.models.sessions.SessionLiveStreamResponse
 import dev.steel.api.models.sessions.SessionLogsParams
 import dev.steel.api.models.sessions.SessionLogsResponse
 import dev.steel.api.models.sessions.SessionReleaseAllParams
@@ -155,6 +157,12 @@ class SessionServiceAsyncImpl internal constructor(private val clientOptions: Cl
         requestOptions: RequestOptions,
     ): CompletableFuture<SessionLiveDetailsResponse> =
         withRawResponse().liveDetails(params, requestOptions).thenApply { it.parse() }
+
+    override fun liveStream(
+        params: SessionLiveStreamParams,
+        requestOptions: RequestOptions,
+    ): CompletableFuture<SessionLiveStreamResponse> =
+        withRawResponse().liveStream(params, requestOptions).thenApply { it.parse() }
 
     override fun logs(
         params: SessionLogsParams,
@@ -552,6 +560,37 @@ class SessionServiceAsyncImpl internal constructor(private val clientOptions: Cl
                     errorHandler.handle(response).parseable {
                         response
                             .use { liveDetailsHandler.handle(it) }
+                            .also {
+                                if (options.responseValidation!!) {
+                                    it.validate()
+                                }
+                            }
+                    }
+                }
+        }
+
+        private val liveStreamHandler: Handler<SessionLiveStreamResponse> =
+            jsonHandler<SessionLiveStreamResponse>(clientOptions.jsonMapper)
+
+        override fun liveStream(
+            params: SessionLiveStreamParams,
+            requestOptions: RequestOptions,
+        ): CompletableFuture<HttpResponseFor<SessionLiveStreamResponse>> {
+            checkRequired("id", params.id().getOrNull())
+            val request =
+                HttpRequest.builder()
+                    .method(HttpMethod.POST)
+                    .baseUrl(clientOptions.baseUrl())
+                    .addPathSegments("v1", "sessions", params._pathParam(0), "live-stream")
+                    .build()
+                    .prepareAsync(clientOptions, params)
+            val options = requestOptions.applyDefaults(RequestOptions.from(clientOptions))
+            return request
+                .thenComposeAsync { clientOptions.httpClient.executeAsync(it, options) }
+                .thenApply { response ->
+                    errorHandler.handle(response).parseable {
+                        response
+                            .use { liveStreamHandler.handle(it) }
                             .also {
                                 if (options.responseValidation!!) {
                                     it.validate()

@@ -1282,6 +1282,7 @@ func TestConformanceSessionsCreateFull(t *testing.T) {
 			}),
 			SessionID:    steel.F("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
 			SolveCaptcha: steel.F(true),
+			Stealth:      steel.F[steel.SessionNewParamsStealthUnion](shared.UnionBool(true)),
 			StealthConfig: steel.F(steel.SessionNewParamsStealthConfig{
 				AutoCaptchaSolving:       steel.F(true),
 				HumanizeInteractions:     steel.F(true),
@@ -2146,6 +2147,38 @@ func TestConformanceSessionsLiveDetailsEscaped(t *testing.T) {
 	conformance.Conform(t, "sessions.live_details/escaped", func(baseURL string, apiKey string) (conformance.Result, error) {
 		client := conformanceClient(baseURL, apiKey)
 		res, err := client.Sessions.LiveDetails(context.TODO(), "a b/c?d#e%f+g&h=i é")
+		return conformance.JSON(res), err
+	})
+}
+
+func TestConformanceSessionsLiveStreamFull(t *testing.T) {
+	conformance.Conform(t, "sessions.live_stream/full", func(baseURL string, apiKey string) (conformance.Result, error) {
+		client := conformanceClient(baseURL, apiKey)
+		res, err := client.Sessions.LiveStream(context.TODO(), "182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e")
+		return conformance.JSON(res), err
+	})
+}
+
+func TestConformanceSessionsLiveStreamRequired(t *testing.T) {
+	conformance.Conform(t, "sessions.live_stream/required", func(baseURL string, apiKey string) (conformance.Result, error) {
+		client := conformanceClient(baseURL, apiKey)
+		res, err := client.Sessions.LiveStream(context.TODO(), "182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e")
+		return conformance.JSON(res), err
+	})
+}
+
+func TestConformanceSessionsLiveStreamNulls(t *testing.T) {
+	conformance.Conform(t, "sessions.live_stream/nulls", func(baseURL string, apiKey string) (conformance.Result, error) {
+		client := conformanceClient(baseURL, apiKey)
+		res, err := client.Sessions.LiveStream(context.TODO(), "182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e")
+		return conformance.JSON(res), err
+	})
+}
+
+func TestConformanceSessionsLiveStreamEscaped(t *testing.T) {
+	conformance.Conform(t, "sessions.live_stream/escaped", func(baseURL string, apiKey string) (conformance.Result, error) {
+		client := conformanceClient(baseURL, apiKey)
+		res, err := client.Sessions.LiveStream(context.TODO(), "a b/c?d#e%f+g&h=i é")
 		return conformance.JSON(res), err
 	})
 }

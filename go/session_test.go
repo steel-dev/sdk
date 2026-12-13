@@ -134,6 +134,7 @@ func TestSessionNewWithOptionalParams(t *testing.T) {
 			}),
 			SessionID:    steel.F("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
 			SolveCaptcha: steel.F(true),
+			Stealth:      steel.F[steel.SessionNewParamsStealthUnion](shared.UnionBool(true)),
 			StealthConfig: steel.F(steel.SessionNewParamsStealthConfig{
 				AutoCaptchaSolving:       steel.F(true),
 				HumanizeInteractions:     steel.F(true),
@@ -453,6 +454,31 @@ func TestSessionLiveDetails(t *testing.T) {
 		option.WithSteelAPIKey("My Steel API Key"),
 	)
 	_, err := client.Sessions.LiveDetails(
+		context.TODO(),
+		"182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e",
+	)
+	if err != nil {
+		var apierr *steel.Error
+		if errors.As(err, &apierr) {
+			t.Log(string(apierr.DumpRequest(true)))
+		}
+		t.Fatalf("err should be nil: %s", err.Error())
+	}
+}
+
+func TestSessionLiveStream(t *testing.T) {
+	baseURL := "http://localhost:4010"
+	if envURL, ok := os.LookupEnv("TEST_API_BASE_URL"); ok {
+		baseURL = envURL
+	}
+	if !testutil.CheckTestServer(t, baseURL) {
+		return
+	}
+	client := steel.NewClient(
+		option.WithBaseURL(baseURL),
+		option.WithSteelAPIKey("My Steel API Key"),
+	)
+	_, err := client.Sessions.LiveStream(
 		context.TODO(),
 		"182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e",
 	)

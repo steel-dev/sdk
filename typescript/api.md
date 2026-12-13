@@ -142,6 +142,7 @@ Types:
 - <code><a href="./src/resources/sessions/sessions.ts">SessionCostResponse</a></code>
 - <code><a href="./src/resources/sessions/sessions.ts">SessionEventsResponse</a></code>
 - <code><a href="./src/resources/sessions/sessions.ts">SessionLiveDetailsResponse</a></code>
+- <code><a href="./src/resources/sessions/sessions.ts">SessionLiveStreamResponse</a></code>
 - <code><a href="./src/resources/sessions/sessions.ts">SessionLogsResponse</a></code>
 - <code><a href="./src/resources/sessions/sessions.ts">SessionReleaseResponse</a></code>
 - <code><a href="./src/resources/sessions/sessions.ts">SessionReleaseAllResponse</a></code>
@@ -162,6 +163,7 @@ Methods:
 - <code title="get /v1/sessions/{id}/events">client.sessions.<a href="./src/resources/sessions/sessions.ts">events</a>(id, { ...params }) -> SessionEventsResponse</code>
 - <code title="get /v1/sessions/{id}/hls">client.sessions.<a href="./src/resources/sessions/sessions.ts">hls</a>(id) -> Response</code>
 - <code title="get /v1/sessions/{id}/live-details">client.sessions.<a href="./src/resources/sessions/sessions.ts">liveDetails</a>(id) -> SessionLiveDetailsResponse</code>
+- <code title="post /v1/sessions/{id}/live-stream">client.sessions.<a href="./src/resources/sessions/sessions.ts">liveStream</a>(id) -> SessionLiveStreamResponse</code>
 - <code title="get /v1/sessions/{id}/logs">client.sessions.<a href="./src/resources/sessions/sessions.ts">logs</a>(id, { ...params }) -> SessionLogsResponse</code>
 - <code title="post /v1/sessions/{id}/release">client.sessions.<a href="./src/resources/sessions/sessions.ts">release</a>(id) -> SessionReleaseResponse</code>
 - <code title="post /v1/sessions/release">client.sessions.<a href="./src/resources/sessions/sessions.ts">releaseAll</a>({ ...params }) -> SessionReleaseAllResponse</code>

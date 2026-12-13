@@ -139,7 +139,9 @@ export class Sessions extends APIResource {
 
   /**
    * Returns the finalized cost of a released session as an exact amount in US
-   * dollars (e.g. 0.031905), suitable for precise billing passthrough.
+   * dollars (e.g. 0.031905), suitable for precise billing passthrough. Returns 409
+   * while the session is live, and 409 with code cost_not_finalized for a few
+   * seconds after release until final usage is written; retry on that code.
    */
   cost(id: string, options?: Core.RequestOptions): Core.APIPromise<SessionCostResponse> {
     return this._client.get(`/v1/sessions/${encodeURIComponent(id)}/cost`, options);
@@ -181,6 +183,18 @@ export class Sessions extends APIResource {
    */
   liveDetails(id: string, options?: Core.RequestOptions): Core.APIPromise<SessionLiveDetailsResponse> {
     return this._client.get(`/v1/sessions/${encodeURIComponent(id)}/live-details`, options);
+  }
+
+  /**
+   * Returns read-only access to a running session's live video over WebRTC (WHEP).
+   * Use it to show the browser in your own player. The token is view-only and
+   * expires after 15 minutes. A connected stream keeps playing after that; call this
+   * endpoint again for a new token when you start or restart a stream. Send input
+   * over your own CDP connection. No ICE servers are returned, so bring your own
+   * TURN server if your network needs one.
+   */
+  liveStream(id: string, options?: Core.RequestOptions): Core.APIPromise<SessionLiveStreamResponse> {
+    return this._client.post(`/v1/sessions/${encodeURIComponent(id)}/live-stream`, options);
   }
 
   /**
@@ -2101,6 +2115,12 @@ export interface Session {
   status: 'live' | 'released' | 'failed';
 
   /**
+   * The stealth settings the session ran with. `browserMode` says whether it used
+   * the Stealth browser.
+   */
+  stealth: Session.Stealth;
+
+  /**
    * Session timeout duration in milliseconds
    */
   timeout: number;
@@ -2193,7 +2213,8 @@ export interface Session {
   solveCaptcha?: boolean;
 
   /**
-   * Stealth configuration for the session
+   * @deprecated Deprecated. Read `stealth` instead; this field is removed on
+   * 2027-03-09.
    */
   stealthConfig?: Session.StealthConfig;
 
@@ -2235,6 +2256,29 @@ export namespace Session {
   }
 
   /**
+   * The stealth settings the session ran with. `browserMode` says whether it used
+   * the Stealth browser.
+   */
+  export interface Stealth {
+    /**
+     * Solve CAPTCHAs as soon as they are detected; when false, start solving with the
+     * solve endpoints. Applies only when `solveCaptcha` is on. Default true.
+     */
+    autoCaptchaSolving: boolean;
+
+    /**
+     * Move the mouse and type the way a person does. Default true.
+     */
+    humanizeInteractions: boolean;
+
+    /**
+     * Apply no fingerprint, and launch without stealth instead of in the Stealth
+     * browser. Default false.
+     */
+    skipFingerprintInjection: boolean;
+  }
+
+  /**
    * Configuration for the debug URL and session viewer. Controls interaction
    * capabilities and cursor visibility.
    */
@@ -2260,7 +2304,7 @@ export namespace Session {
   }
 
   /**
-   * Stealth configuration for the session
+   * Deprecated. Read `stealth` instead; this field is removed on 2027-03-09.
    */
   export interface StealthConfig {
     /**
@@ -2271,12 +2315,12 @@ export namespace Session {
 
     /**
      * This flag will make the browser act more human-like by moving the mouse in a
-     * more natural way
+     * more natural way. Defaults to true.
      */
     humanizeInteractions?: boolean;
 
     /**
-     * This flag will skip the fingerprint generation for the session.
+     * Skips fingerprint injection for the session.
      */
     skipFingerprintInjection?: boolean;
   }
@@ -2626,6 +2670,12 @@ export namespace Sessionslist {
     status: 'live' | 'released' | 'failed';
 
     /**
+     * The stealth settings the session ran with. `browserMode` says whether it used
+     * the Stealth browser.
+     */
+    stealth: Session.Stealth;
+
+    /**
      * Session timeout duration in milliseconds
      */
     timeout: number;
@@ -2718,7 +2768,8 @@ export namespace Sessionslist {
     solveCaptcha?: boolean;
 
     /**
-     * Stealth configuration for the session
+     * @deprecated Deprecated. Read `stealth` instead; this field is removed on
+     * 2027-03-09.
      */
     stealthConfig?: Session.StealthConfig;
 
@@ -2760,6 +2811,29 @@ export namespace Sessionslist {
     }
 
     /**
+     * The stealth settings the session ran with. `browserMode` says whether it used
+     * the Stealth browser.
+     */
+    export interface Stealth {
+      /**
+       * Solve CAPTCHAs as soon as they are detected; when false, start solving with the
+       * solve endpoints. Applies only when `solveCaptcha` is on. Default true.
+       */
+      autoCaptchaSolving: boolean;
+
+      /**
+       * Move the mouse and type the way a person does. Default true.
+       */
+      humanizeInteractions: boolean;
+
+      /**
+       * Apply no fingerprint, and launch without stealth instead of in the Stealth
+       * browser. Default false.
+       */
+      skipFingerprintInjection: boolean;
+    }
+
+    /**
      * Configuration for the debug URL and session viewer. Controls interaction
      * capabilities and cursor visibility.
      */
@@ -2785,7 +2859,7 @@ export namespace Sessionslist {
     }
 
     /**
-     * Stealth configuration for the session
+     * Deprecated. Read `stealth` instead; this field is removed on 2027-03-09.
      */
     export interface StealthConfig {
       /**
@@ -2796,12 +2870,12 @@ export namespace Sessionslist {
 
       /**
        * This flag will make the browser act more human-like by moving the mouse in a
-       * more natural way
+       * more natural way. Defaults to true.
        */
       humanizeInteractions?: boolean;
 
       /**
-       * This flag will skip the fingerprint generation for the session.
+       * Skips fingerprint injection for the session.
        */
       skipFingerprintInjection?: boolean;
     }
@@ -3036,6 +3110,34 @@ export namespace SessionLiveDetailsResponse {
   }
 }
 
+/**
+ * Read-only access to a running session's live video
+ */
+export interface SessionLiveStreamResponse {
+  /**
+   * View-only token for the WHEP endpoint. It can't send input or fetch Steel's ICE
+   * servers.
+   */
+  token: string;
+
+  /**
+   * When the token expires (ISO 8601). A stream that is already connected keeps
+   * playing after this time. Call the endpoint again for a new token.
+   */
+  expiresAt: string;
+
+  /**
+   * Session ID
+   */
+  sessionId: string;
+
+  /**
+   * WHEP endpoint for the session's live video. POST an SDP offer here with the
+   * token as a Bearer token to receive the stream.
+   */
+  whepUrl: string;
+}
+
 export interface SessionLogsResponse {
   events: Array<SessionLogsResponse.Event>;
 
@@ -3184,7 +3286,9 @@ export interface SessionCreateParams {
 
   /**
    * Array of extension IDs to install in the session. Use ['all_ext'] to install all
-   * uploaded extensions.
+   * uploaded extensions. With ['all_ext'], if several uploads share a name, only the
+   * most recently uploaded one is installed. A session can load at most 5
+   * extensions.
    */
   extensionIds?: Array<string>;
 
@@ -3266,9 +3370,11 @@ export interface SessionCreateParams {
   recording?: boolean;
 
   /**
-   * The desired region for the session. Available: us-east, us-west, us-central,
-   * eu-west, eu-central, ap-northeast, ap-southeast, sa-east. Legacy codes (iad,
-   * lax, ord) are also accepted.
+   * The desired region for the session. Sessions are only scheduled in regions with
+   * live capacity; any other region returns 400 listing the regions available right
+   * now. Recognized codes: us-east, us-west, us-central, eu-west, eu-central,
+   * ap-northeast, ap-southeast, sa-east. Legacy codes (iad, lax, ord) are also
+   * accepted.
    */
   region?: unknown;
 
@@ -3291,7 +3397,20 @@ export interface SessionCreateParams {
   solveCaptcha?: boolean;
 
   /**
-   * Stealth configuration for the session
+   * Stealth for the session. `true` uses the Stealth browser with human-like input
+   * and automatic CAPTCHA solving. `false` turns all three off and applies no
+   * fingerprint. An object changes only the settings it names and keeps the rest of
+   * `true`, e.g. `{ autoCaptchaSolving: false }`. When omitted, verified
+   * organizations get `true`, except that a reused profile keeps the browser it was
+   * saved with.
+   */
+  stealth?: boolean | SessionCreateParams.Options;
+
+  /**
+   * @deprecated Deprecated. Use `stealth` instead; this stops working on 2027-03-09.
+   * Until then, a request that sets any of these fields keeps the browser it got
+   * before and `stealth` is ignored. `humanizeInteractions` is on unless set to
+   * false.
    */
   stealthConfig?: SessionCreateParams.StealthConfig;
 
@@ -3620,8 +3739,29 @@ export namespace SessionCreateParams {
     }
   }
 
+  export interface Options {
+    /**
+     * Solve CAPTCHAs as soon as they are detected; when false, start solving with the
+     * solve endpoints. Applies only when `solveCaptcha` is on. Default true.
+     */
+    autoCaptchaSolving?: boolean;
+
+    /**
+     * Move the mouse and type the way a person does. Default true.
+     */
+    humanizeInteractions?: boolean;
+
+    /**
+     * Apply no fingerprint, and launch without stealth instead of in the Stealth
+     * browser. Default false.
+     */
+    skipFingerprintInjection?: boolean;
+  }
+
   /**
-   * Stealth configuration for the session
+   * Deprecated. Use `stealth` instead; this stops working on 2027-03-09. Until then,
+   * a request that sets any of these fields keeps the browser it got before and
+   * `stealth` is ignored. `humanizeInteractions` is on unless set to false.
    */
   export interface StealthConfig {
     /**
@@ -3632,12 +3772,12 @@ export namespace SessionCreateParams {
 
     /**
      * This flag will make the browser act more human-like by moving the mouse in a
-     * more natural way.
+     * more natural way. Defaults to true.
      */
     humanizeInteractions?: boolean;
 
     /**
-     * This flag will skip the fingerprint generation for the session.
+     * Skips fingerprint injection for the session.
      */
     skipFingerprintInjection?: boolean;
   }
@@ -6181,6 +6321,7 @@ export declare namespace Sessions {
     type SessionCostResponse as SessionCostResponse,
     type SessionEventsResponse as SessionEventsResponse,
     type SessionLiveDetailsResponse as SessionLiveDetailsResponse,
+    type SessionLiveStreamResponse as SessionLiveStreamResponse,
     type SessionLogsResponse as SessionLogsResponse,
     type SessionReleaseResponse as SessionReleaseResponse,
     type SessionReleaseAllResponse as SessionReleaseAllResponse,

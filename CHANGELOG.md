@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.25.0 (2026-12-13)
+
+- Updated the docs of `client.sessions.cost`.
+- Updated the docs of `client.sessions.create` body `extensionIds`.
+- Updated the docs of `client.sessions.create` body `region`.
+- Added `client.sessions.create` body `stealth`.
+- Updated the docs of `client.sessions.create` body `stealthConfig`.
+- Updated the docs of `client.sessions.create` body `stealthConfig`.
+- Updated the docs of `client.sessions.create` body `stealthConfig.humanizeInteractions`.
+- Updated the docs of `client.sessions.create` body `stealthConfig.skipFingerprintInjection`.
+- Added `client.sessions.live_stream`.
+- Added `Session.stealth`, which is required.
+- Updated the docs of `Session.stealthConfig`.
+- Updated the docs of `Session.stealthConfig`.
+- Updated the docs of `Session.stealthConfig.humanizeInteractions`.
+- Updated the docs of `Session.stealthConfig.skipFingerprintInjection`.
+- Added `Sessionslist.sessions[].stealth`, which is required.
+- Updated the docs of `Sessionslist.sessions[].stealthConfig`.
+- Updated the docs of `Sessionslist.sessions[].stealthConfig`.
+- Updated the docs of `Sessionslist.sessions[].stealthConfig.humanizeInteractions`.
+- Updated the docs of `Sessionslist.sessions[].stealthConfig.skipFingerprintInjection`.
+- Updated the generator and the runtimes.
+
 ## 0.24.0 (2026-11-27)
 
 - Breaking types: the `size` of a file is an integer. Go reads it as `int64`, Rust as `i64`, and Java and Kotlin as `Long`. Go used to print a size of 1,000,000 bytes or more in exponent form, such as `1.048576e+06`.

@@ -21,6 +21,7 @@ type UnionBool bool
 
 func (UnionBool) ImplementsSessionNewParamsMetadataUnion()             {}
 func (UnionBool) ImplementsSessionNewParamsOptimizeBandwidthUnion()    {}
+func (UnionBool) ImplementsSessionNewParamsStealthUnion()              {}
 func (UnionBool) ImplementsSessionReplaceMetadataParamsMetadataUnion() {}
 func (UnionBool) ImplementsSessionUpdateMetadataParamsMetadataUnion()  {}
 

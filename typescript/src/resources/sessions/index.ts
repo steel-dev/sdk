@@ -42,6 +42,7 @@ export {
   type SessionCostResponse,
   type SessionEventsResponse,
   type SessionLiveDetailsResponse,
+  type SessionLiveStreamResponse,
   type SessionLogsResponse,
   type SessionReleaseResponse,
   type SessionReleaseAllResponse,

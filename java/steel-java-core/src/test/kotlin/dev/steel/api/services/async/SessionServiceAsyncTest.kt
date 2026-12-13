@@ -21,6 +21,7 @@ import dev.steel.api.models.sessions.SessionEventsParams
 import dev.steel.api.models.sessions.SessionHlsParams
 import dev.steel.api.models.sessions.SessionListParams
 import dev.steel.api.models.sessions.SessionLiveDetailsParams
+import dev.steel.api.models.sessions.SessionLiveStreamParams
 import dev.steel.api.models.sessions.SessionLogsParams
 import dev.steel.api.models.sessions.SessionReleaseAllParams
 import dev.steel.api.models.sessions.SessionReleaseParams
@@ -227,6 +228,7 @@ internal class SessionServiceAsyncTest {
                         )
                         .sessionId("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e")
                         .solveCaptcha(true)
+                        .stealth(true)
                         .stealthConfig(
                             SessionCreateParams.StealthConfig.builder()
                                 .autoCaptchaSolving(true)
@@ -467,6 +469,25 @@ internal class SessionServiceAsyncTest {
             service
                 .liveDetails(
                     SessionLiveDetailsParams.builder()
+                        .id("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e")
+                        .build()
+                )
+                .get()
+        response.validate()
+    }
+
+    @Test
+    fun liveStream() {
+        val client =
+            SteelOkHttpClientAsync.builder()
+                .baseUrl(TestServerExtension.BASE_URL)
+                .steelApiKey("My Steel API Key")
+                .build()
+        val service = client.sessions()
+        val response =
+            service
+                .liveStream(
+                    SessionLiveStreamParams.builder()
                         .id("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e")
                         .build()
                 )

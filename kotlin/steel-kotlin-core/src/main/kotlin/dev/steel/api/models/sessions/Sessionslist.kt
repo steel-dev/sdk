@@ -203,6 +203,7 @@ private constructor(
         private val sessionViewerUrl: JsonField<String>,
         private val signals: JsonField<List<Signal>>,
         private val status: JsonField<Status>,
+        private val stealth: JsonField<Stealth>,
         private val timeout: JsonField<Long>,
         private val websocketUrl: JsonField<String>,
         private val debugConfig: JsonField<DebugConfig>,
@@ -261,6 +262,7 @@ private constructor(
             @ExcludeMissing
             signals: JsonField<List<Signal>> = JsonMissing.of(),
             @JsonProperty("status") @ExcludeMissing status: JsonField<Status> = JsonMissing.of(),
+            @JsonProperty("stealth") @ExcludeMissing stealth: JsonField<Stealth> = JsonMissing.of(),
             @JsonProperty("timeout") @ExcludeMissing timeout: JsonField<Long> = JsonMissing.of(),
             @JsonProperty("websocketUrl")
             @ExcludeMissing
@@ -323,6 +325,7 @@ private constructor(
             sessionViewerUrl,
             signals,
             status,
+            stealth,
             timeout,
             websocketUrl,
             debugConfig,
@@ -390,6 +393,12 @@ private constructor(
         /** Status of the session */
         fun status(): Status = status.getRequired("status")
 
+        /**
+         * The stealth settings the session ran with. `browserMode` says whether it used the Stealth
+         * browser.
+         */
+        fun stealth(): Stealth = stealth.getRequired("stealth")
+
         /** Session timeout duration in milliseconds */
         fun timeout(): Long = timeout.getRequired("timeout")
 
@@ -449,7 +458,9 @@ private constructor(
         /** Indicates if captcha solving is enabled */
         fun solveCaptcha(): Boolean? = solveCaptcha.getNullable("solveCaptcha")
 
-        /** Stealth configuration for the session */
+        /** Deprecated. Read `stealth` instead; this field is removed on 2027-03-09. */
+        @Deprecated("deprecated")
+        @Suppress("DEPRECATION")
         fun stealthConfig(): StealthConfig? = stealthConfig.getNullable("stealthConfig")
 
         /** User agent string used in the session */
@@ -498,6 +509,8 @@ private constructor(
         @JsonProperty("signals") @ExcludeMissing fun _signals(): JsonField<List<Signal>> = signals
 
         @JsonProperty("status") @ExcludeMissing fun _status(): JsonField<Status> = status
+
+        @JsonProperty("stealth") @ExcludeMissing fun _stealth(): JsonField<Stealth> = stealth
 
         @JsonProperty("timeout") @ExcludeMissing fun _timeout(): JsonField<Long> = timeout
 
@@ -588,6 +601,7 @@ private constructor(
             private var sessionViewerUrl: JsonField<String>? = null
             private var signals: JsonField<MutableList<Signal>>? = null
             private var status: JsonField<Status>? = null
+            private var stealth: JsonField<Stealth>? = null
             private var timeout: JsonField<Long>? = null
             private var websocketUrl: JsonField<String>? = null
             private var debugConfig: JsonField<DebugConfig> = JsonMissing.of()
@@ -623,6 +637,7 @@ private constructor(
                 this.sessionViewerUrl = session.sessionViewerUrl
                 this.signals = session.signals.map { it.toMutableList() }
                 this.status = session.status
+                this.stealth = session.stealth
                 this.timeout = session.timeout
                 this.websocketUrl = session.websocketUrl
                 this.debugConfig = session.debugConfig
@@ -766,6 +781,18 @@ private constructor(
             /** Status of the session */
             fun status(status: JsonField<Status>) = apply { this.status = status }
 
+            /**
+             * The stealth settings the session ran with. `browserMode` says whether it used the
+             * Stealth browser.
+             */
+            fun stealth(stealth: Stealth) = stealth(JsonField.of(stealth))
+
+            /**
+             * The stealth settings the session ran with. `browserMode` says whether it used the
+             * Stealth browser.
+             */
+            fun stealth(stealth: JsonField<Stealth>) = apply { this.stealth = stealth }
+
             /** Session timeout duration in milliseconds */
             fun timeout(timeout: Long) = timeout(JsonField.of(timeout))
 
@@ -905,11 +932,15 @@ private constructor(
                 this.solveCaptcha = solveCaptcha
             }
 
-            /** Stealth configuration for the session */
+            /** Deprecated. Read `stealth` instead; this field is removed on 2027-03-09. */
+            @Deprecated("deprecated")
+            @Suppress("DEPRECATION")
             fun stealthConfig(stealthConfig: StealthConfig) =
                 stealthConfig(JsonField.of(stealthConfig))
 
-            /** Stealth configuration for the session */
+            /** Deprecated. Read `stealth` instead; this field is removed on 2027-03-09. */
+            @Deprecated("deprecated")
+            @Suppress("DEPRECATION")
             fun stealthConfig(stealthConfig: JsonField<StealthConfig>) = apply {
                 this.stealthConfig = stealthConfig
             }
@@ -955,6 +986,7 @@ private constructor(
                     checkRequired("sessionViewerUrl", sessionViewerUrl),
                     checkRequired("signals", signals).map { it.toImmutable() },
                     checkRequired("status", status),
+                    checkRequired("stealth", stealth),
                     checkRequired("timeout", timeout),
                     checkRequired("websocketUrl", websocketUrl),
                     debugConfig,
@@ -986,6 +1018,7 @@ private constructor(
 
         private var validated: Boolean = false
 
+        @Suppress("DEPRECATION")
         fun validate(): Session = apply {
             if (validated) {
                 return@apply
@@ -1005,6 +1038,7 @@ private constructor(
             sessionViewerUrl()
             signals().forEach { it.validate() }
             status().validate()
+            stealth().validate()
             timeout()
             websocketUrl()
             debugConfig()?.let { it.validate() }
@@ -1041,6 +1075,7 @@ private constructor(
                 (if (sessionViewerUrl.asKnown().isPresent) 1 else 0) +
                 (signals.asKnown().getOrNull()?.let { it.sumOf { (it.validity()).toInt() } } ?: 0) +
                 (status.asKnown().getOrNull()?.let { it.validity() } ?: 0) +
+                (stealth.asKnown().getOrNull()?.let { it.validity() } ?: 0) +
                 (if (timeout.asKnown().isPresent) 1 else 0) +
                 (if (websocketUrl.asKnown().isPresent) 1 else 0) +
                 (debugConfig.asKnown().getOrNull()?.let { it.validity() } ?: 0) +
@@ -1794,6 +1829,224 @@ private constructor(
         }
 
         /**
+         * The stealth settings the session ran with. `browserMode` says whether it used the Stealth
+         * browser.
+         */
+        class Stealth
+        @JsonCreator(mode = JsonCreator.Mode.DISABLED)
+        private constructor(
+            private val autoCaptchaSolving: JsonField<Boolean>,
+            private val humanizeInteractions: JsonField<Boolean>,
+            private val skipFingerprintInjection: JsonField<Boolean>,
+            private val additionalProperties: MutableMap<String, JsonValue>,
+        ) {
+
+            @JsonCreator
+            private constructor(
+                @JsonProperty("autoCaptchaSolving")
+                @ExcludeMissing
+                autoCaptchaSolving: JsonField<Boolean> = JsonMissing.of(),
+                @JsonProperty("humanizeInteractions")
+                @ExcludeMissing
+                humanizeInteractions: JsonField<Boolean> = JsonMissing.of(),
+                @JsonProperty("skipFingerprintInjection")
+                @ExcludeMissing
+                skipFingerprintInjection: JsonField<Boolean> = JsonMissing.of(),
+            ) : this(
+                autoCaptchaSolving,
+                humanizeInteractions,
+                skipFingerprintInjection,
+                mutableMapOf(),
+            )
+
+            /**
+             * Solve CAPTCHAs as soon as they are detected; when false, start solving with the solve
+             * endpoints. Applies only when `solveCaptcha` is on. Default true.
+             */
+            fun autoCaptchaSolving(): Boolean = autoCaptchaSolving.getRequired("autoCaptchaSolving")
+
+            /** Move the mouse and type the way a person does. Default true. */
+            fun humanizeInteractions(): Boolean =
+                humanizeInteractions.getRequired("humanizeInteractions")
+
+            /**
+             * Apply no fingerprint, and launch without stealth instead of in the Stealth browser.
+             * Default false.
+             */
+            fun skipFingerprintInjection(): Boolean =
+                skipFingerprintInjection.getRequired("skipFingerprintInjection")
+
+            @JsonProperty("autoCaptchaSolving")
+            @ExcludeMissing
+            fun _autoCaptchaSolving(): JsonField<Boolean> = autoCaptchaSolving
+
+            @JsonProperty("humanizeInteractions")
+            @ExcludeMissing
+            fun _humanizeInteractions(): JsonField<Boolean> = humanizeInteractions
+
+            @JsonProperty("skipFingerprintInjection")
+            @ExcludeMissing
+            fun _skipFingerprintInjection(): JsonField<Boolean> = skipFingerprintInjection
+
+            @JsonAnySetter
+            private fun putAdditionalProperty(key: String, value: JsonValue) {
+                additionalProperties.put(key, value)
+            }
+
+            @JsonAnyGetter
+            @ExcludeMissing
+            fun _additionalProperties(): Map<String, JsonValue> =
+                Collections.unmodifiableMap(additionalProperties)
+
+            fun toBuilder() = Builder().from(this)
+
+            companion object {
+
+                /** Returns a mutable builder for constructing an instance of [Stealth]. */
+                @JvmStatic fun builder() = Builder()
+            }
+
+            /** A builder for [Stealth]. */
+            class Builder internal constructor() {
+
+                private var autoCaptchaSolving: JsonField<Boolean>? = null
+                private var humanizeInteractions: JsonField<Boolean>? = null
+                private var skipFingerprintInjection: JsonField<Boolean>? = null
+                private var additionalProperties: MutableMap<String, JsonValue> = mutableMapOf()
+
+                @JvmSynthetic
+                internal fun from(stealth: Stealth) = apply {
+                    this.autoCaptchaSolving = stealth.autoCaptchaSolving
+                    this.humanizeInteractions = stealth.humanizeInteractions
+                    this.skipFingerprintInjection = stealth.skipFingerprintInjection
+                    this.additionalProperties = stealth.additionalProperties.toMutableMap()
+                }
+
+                /**
+                 * Solve CAPTCHAs as soon as they are detected; when false, start solving with the
+                 * solve endpoints. Applies only when `solveCaptcha` is on. Default true.
+                 */
+                fun autoCaptchaSolving(autoCaptchaSolving: Boolean) =
+                    autoCaptchaSolving(JsonField.of(autoCaptchaSolving))
+
+                /**
+                 * Solve CAPTCHAs as soon as they are detected; when false, start solving with the
+                 * solve endpoints. Applies only when `solveCaptcha` is on. Default true.
+                 */
+                fun autoCaptchaSolving(autoCaptchaSolving: JsonField<Boolean>) = apply {
+                    this.autoCaptchaSolving = autoCaptchaSolving
+                }
+
+                /** Move the mouse and type the way a person does. Default true. */
+                fun humanizeInteractions(humanizeInteractions: Boolean) =
+                    humanizeInteractions(JsonField.of(humanizeInteractions))
+
+                /** Move the mouse and type the way a person does. Default true. */
+                fun humanizeInteractions(humanizeInteractions: JsonField<Boolean>) = apply {
+                    this.humanizeInteractions = humanizeInteractions
+                }
+
+                /**
+                 * Apply no fingerprint, and launch without stealth instead of in the Stealth
+                 * browser. Default false.
+                 */
+                fun skipFingerprintInjection(skipFingerprintInjection: Boolean) =
+                    skipFingerprintInjection(JsonField.of(skipFingerprintInjection))
+
+                /**
+                 * Apply no fingerprint, and launch without stealth instead of in the Stealth
+                 * browser. Default false.
+                 */
+                fun skipFingerprintInjection(skipFingerprintInjection: JsonField<Boolean>) = apply {
+                    this.skipFingerprintInjection = skipFingerprintInjection
+                }
+
+                fun additionalProperties(additionalProperties: Map<String, JsonValue>) = apply {
+                    this.additionalProperties.clear()
+                    putAllAdditionalProperties(additionalProperties)
+                }
+
+                fun putAdditionalProperty(key: String, value: JsonValue) = apply {
+                    additionalProperties.put(key, value)
+                }
+
+                fun putAllAdditionalProperties(additionalProperties: Map<String, JsonValue>) =
+                    apply {
+                        this.additionalProperties.putAll(additionalProperties)
+                    }
+
+                fun removeAdditionalProperty(key: String) = apply {
+                    additionalProperties.remove(key)
+                }
+
+                fun removeAllAdditionalProperties(keys: Set<String>) = apply {
+                    keys.forEach(::removeAdditionalProperty)
+                }
+
+                fun build(): Stealth =
+                    Stealth(
+                        checkRequired("autoCaptchaSolving", autoCaptchaSolving),
+                        checkRequired("humanizeInteractions", humanizeInteractions),
+                        checkRequired("skipFingerprintInjection", skipFingerprintInjection),
+                        additionalProperties.toMutableMap(),
+                    )
+            }
+
+            fun isValid(): Boolean =
+                try {
+                    validate()
+                    true
+                } catch (e: SteelInvalidDataException) {
+                    false
+                }
+
+            private var validated: Boolean = false
+
+            fun validate(): Stealth = apply {
+                if (validated) {
+                    return@apply
+                }
+
+                autoCaptchaSolving()
+                humanizeInteractions()
+                skipFingerprintInjection()
+                validated = true
+            }
+
+            @JvmSynthetic
+            internal fun validity(): Int =
+                (if (autoCaptchaSolving.asKnown().isPresent) 1 else 0) +
+                    (if (humanizeInteractions.asKnown().isPresent) 1 else 0) +
+                    (if (skipFingerprintInjection.asKnown().isPresent) 1 else 0)
+
+            override fun equals(other: Any?): Boolean {
+                if (this === other) {
+                    return true
+                }
+
+                return other is Stealth &&
+                    this.autoCaptchaSolving == other.autoCaptchaSolving &&
+                    this.humanizeInteractions == other.humanizeInteractions &&
+                    this.skipFingerprintInjection == other.skipFingerprintInjection &&
+                    this.additionalProperties == other.additionalProperties
+            }
+
+            private val hashCode: Int by lazy {
+                Objects.hash(
+                    autoCaptchaSolving,
+                    humanizeInteractions,
+                    skipFingerprintInjection,
+                    additionalProperties,
+                )
+            }
+
+            override fun hashCode(): Int = hashCode
+
+            override fun toString() =
+                "Stealth{autoCaptchaSolving=$autoCaptchaSolving, humanizeInteractions=$humanizeInteractions, skipFingerprintInjection=$skipFingerprintInjection, additionalProperties=$additionalProperties}"
+        }
+
+        /**
          * Configuration for the debug URL and session viewer. Controls interaction capabilities and
          * cursor visibility.
          */
@@ -2359,7 +2612,7 @@ private constructor(
             override fun toString() = value.toString()
         }
 
-        /** Stealth configuration for the session */
+        /** Deprecated. Read `stealth` instead; this field is removed on 2027-03-09. */
         class StealthConfig
         @JsonCreator(mode = JsonCreator.Mode.DISABLED)
         private constructor(
@@ -2396,12 +2649,12 @@ private constructor(
 
             /**
              * This flag will make the browser act more human-like by moving the mouse in a more
-             * natural way
+             * natural way. Defaults to true.
              */
             fun humanizeInteractions(): Boolean? =
                 humanizeInteractions.getNullable("humanizeInteractions")
 
-            /** This flag will skip the fingerprint generation for the session. */
+            /** Skips fingerprint injection for the session. */
             fun skipFingerprintInjection(): Boolean? =
                 skipFingerprintInjection.getNullable("skipFingerprintInjection")
 
@@ -2468,24 +2721,24 @@ private constructor(
 
                 /**
                  * This flag will make the browser act more human-like by moving the mouse in a more
-                 * natural way
+                 * natural way. Defaults to true.
                  */
                 fun humanizeInteractions(humanizeInteractions: Boolean) =
                     humanizeInteractions(JsonField.of(humanizeInteractions))
 
                 /**
                  * This flag will make the browser act more human-like by moving the mouse in a more
-                 * natural way
+                 * natural way. Defaults to true.
                  */
                 fun humanizeInteractions(humanizeInteractions: JsonField<Boolean>) = apply {
                     this.humanizeInteractions = humanizeInteractions
                 }
 
-                /** This flag will skip the fingerprint generation for the session. */
+                /** Skips fingerprint injection for the session. */
                 fun skipFingerprintInjection(skipFingerprintInjection: Boolean) =
                     skipFingerprintInjection(JsonField.of(skipFingerprintInjection))
 
-                /** This flag will skip the fingerprint generation for the session. */
+                /** Skips fingerprint injection for the session. */
                 fun skipFingerprintInjection(skipFingerprintInjection: JsonField<Boolean>) = apply {
                     this.skipFingerprintInjection = skipFingerprintInjection
                 }
@@ -2595,6 +2848,7 @@ private constructor(
                 this.sessionViewerUrl == other.sessionViewerUrl &&
                 this.signals == other.signals &&
                 this.status == other.status &&
+                this.stealth == other.stealth &&
                 this.timeout == other.timeout &&
                 this.websocketUrl == other.websocketUrl &&
                 this.debugConfig == other.debugConfig &&
@@ -2631,6 +2885,7 @@ private constructor(
                 sessionViewerUrl,
                 signals,
                 status,
+                stealth,
                 timeout,
                 websocketUrl,
                 debugConfig,
@@ -2655,7 +2910,7 @@ private constructor(
         override fun hashCode(): Int = hashCode
 
         override fun toString() =
-            "Session{id=$id, browserMode=$browserMode, createdAt=$createdAt, creditsUsed=$creditsUsed, debugUrl=$debugUrl, dimensions=$dimensions, duration=$duration, eventCount=$eventCount, optimizeBandwidth=$optimizeBandwidth, proxyBytesUsed=$proxyBytesUsed, proxySource=$proxySource, sessionViewerUrl=$sessionViewerUrl, signals=$signals, status=$status, timeout=$timeout, websocketUrl=$websocketUrl, debugConfig=$debugConfig, deviceConfig=$deviceConfig, fullscreen=$fullscreen, headless=$headless, inactivityTimeout=$inactivityTimeout, isSelenium=$isSelenium, metadata=$metadata, persistProfile=$persistProfile, profileId=$profileId, projectId=$projectId, region=$region, releaseReason=$releaseReason, solveCaptcha=$solveCaptcha, stealthConfig=$stealthConfig, userAgent=$userAgent, additionalProperties=$additionalProperties}"
+            "Session{id=$id, browserMode=$browserMode, createdAt=$createdAt, creditsUsed=$creditsUsed, debugUrl=$debugUrl, dimensions=$dimensions, duration=$duration, eventCount=$eventCount, optimizeBandwidth=$optimizeBandwidth, proxyBytesUsed=$proxyBytesUsed, proxySource=$proxySource, sessionViewerUrl=$sessionViewerUrl, signals=$signals, status=$status, stealth=$stealth, timeout=$timeout, websocketUrl=$websocketUrl, debugConfig=$debugConfig, deviceConfig=$deviceConfig, fullscreen=$fullscreen, headless=$headless, inactivityTimeout=$inactivityTimeout, isSelenium=$isSelenium, metadata=$metadata, persistProfile=$persistProfile, profileId=$profileId, projectId=$projectId, region=$region, releaseReason=$releaseReason, solveCaptcha=$solveCaptcha, stealthConfig=$stealthConfig, userAgent=$userAgent, additionalProperties=$additionalProperties}"
     }
 
     override fun equals(other: Any?): Boolean {

@@ -6,7 +6,7 @@ The Steel Rust library provides access to the [Steel REST API](https://steel.dev
 
 ```toml
 [dependencies]
-steel-rs = "0.24.0"
+steel-rs = "0.25.0"
 ```
 
 ## Usage

@@ -124,6 +124,9 @@ impl<'a> Sessions<'a> {
             if let Some(value) = &params.solve_captcha {
                 body.insert("solveCaptcha".to_owned(), serde_json::to_value(value)?);
             }
+            if let Some(value) = &params.stealth {
+                body.insert("stealth".to_owned(), serde_json::to_value(value)?);
+            }
             if let Some(value) = &params.stealth_config {
                 body.insert("stealthConfig".to_owned(), serde_json::to_value(value)?);
             }
@@ -349,7 +352,7 @@ impl<'a> Sessions<'a> {
         })
     }
 
-    /// Returns the finalized cost of a released session as an exact amount in US dollars (e.g. 0.031905), suitable for precise billing passthrough.
+    /// Returns the finalized cost of a released session as an exact amount in US dollars (e.g. 0.031905), suitable for precise billing passthrough. Returns 409 while the session is live, and 409 with code cost_not_finalized for a few seconds after release until final usage is written; retry on that code.
     pub fn cost(&self, id: &str) -> crate::Call<'a, SessionCostResponse> {
         let client = self.client;
         let path = format!("/v1/sessions/{}/cost", crate::encoding::segment(id));
@@ -408,6 +411,16 @@ impl<'a> Sessions<'a> {
         let path = format!("/v1/sessions/{}/live-details", crate::encoding::segment(id));
         crate::Call::new(async move {
             let request = crate::client::Request::new(reqwest::Method::GET, path);
+            client.json(request).await
+        })
+    }
+
+    /// Returns read-only access to a running session's live video over WebRTC (WHEP). Use it to show the browser in your own player. The token is view-only and expires after 15 minutes. A connected stream keeps playing after that; call this endpoint again for a new token when you start or restart a stream. Send input over your own CDP connection. No ICE servers are returned, so bring your own TURN server if your network needs one.
+    pub fn live_stream(&self, id: &str) -> crate::Call<'a, SessionLiveStreamResponse> {
+        let client = self.client;
+        let path = format!("/v1/sessions/{}/live-stream", crate::encoding::segment(id));
+        crate::Call::new(async move {
+            let request = crate::client::Request::new(reqwest::Method::POST, path);
             client.json(request).await
         })
     }
@@ -564,7 +577,7 @@ pub struct SessionCreateParams {
     pub dimensions: Option<SessionCreateParamsDimensions>,
     /// Enable experimental features for the session.
     pub experimental_features: Option<Vec<String>>,
-    /// Array of extension IDs to install in the session. Use ['all_ext'] to install all uploaded extensions.
+    /// Array of extension IDs to install in the session. Use ['all_ext'] to install all uploaded extensions. With ['all_ext'], if several uploads share a name, only the most recently uploaded one is installed. A session can load at most 5 extensions.
     pub extension_ids: Option<Vec<String>>,
     /// Launch the browser in fullscreen mode, covering the full screen with no Chrome UI. Default is false.
     pub fullscreen: Option<bool>,
@@ -590,7 +603,7 @@ pub struct SessionCreateParams {
     pub proxy_url: Option<String>,
     /// Record the headful session for playback after it ends. Default is true. Disabling recording does not affect live WHEP viewing.
     pub recording: Option<bool>,
-    /// The desired region for the session. Available: us-east, us-west, us-central, eu-west, eu-central, ap-northeast, ap-southeast, sa-east. Legacy codes (iad, lax, ord) are also accepted.
+    /// The desired region for the session. Sessions are only scheduled in regions with live capacity; any other region returns 400 listing the regions available right now. Recognized codes: us-east, us-west, us-central, eu-west, eu-central, ap-northeast, ap-southeast, sa-east. Legacy codes (iad, lax, ord) are also accepted.
     pub region: Option<serde_json::Value>,
     /// Session context data to be used in the created session. Sessions will start with an empty context by default.
     pub session_context: Option<SessionCreateParamsSessionContext>,
@@ -598,7 +611,9 @@ pub struct SessionCreateParams {
     pub session_id: Option<String>,
     /// Enable automatic captcha solving. Default is false.
     pub solve_captcha: Option<bool>,
-    /// Stealth configuration for the session
+    /// Stealth for the session. `true` uses the Stealth browser with human-like input and automatic CAPTCHA solving. `false` turns all three off and applies no fingerprint. An object changes only the settings it names and keeps the rest of `true`, e.g. `{ autoCaptchaSolving: false }`. When omitted, verified organizations get `true`, except that a reused profile keeps the browser it was saved with.
+    pub stealth: Option<SessionCreateParamsStealth>,
+    /// Deprecated. Use `stealth` instead; this stops working on 2027-03-09. Until then, a request that sets any of these fields keeps the browser it got before and `stealth` is ignored. `humanizeInteractions` is on unless set to false.
     pub stealth_config: Option<SessionCreateParamsStealthConfig>,
     /// Session timeout duration in milliseconds. Default is 300000 (5 minutes). On Launch and Scale, a value over the plan's maximum runs at the maximum; the response's `timeout` shows the value used.
     pub timeout: Option<i64>,
@@ -1124,6 +1139,38 @@ impl SessionCreateParamsSessionContextIndexedDbDataRecordBlobFile {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum SessionCreateParamsStealth {
+    Bool(bool),
+    Options(SessionCreateParamsStealthOptions),
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct SessionCreateParamsStealthOptions {
+    /// Solve CAPTCHAs as soon as they are detected; when false, start solving with the solve endpoints. Applies only when `solveCaptcha` is on. Default true.
+    #[serde(
+        rename = "autoCaptchaSolving",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub auto_captcha_solving: Option<bool>,
+    /// Move the mouse and type the way a person does. Default true.
+    #[serde(
+        rename = "humanizeInteractions",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub humanize_interactions: Option<bool>,
+    /// Apply no fingerprint, and launch without stealth instead of in the Stealth browser. Default false.
+    #[serde(
+        rename = "skipFingerprintInjection",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub skip_fingerprint_injection: Option<bool>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct SessionCreateParamsStealthConfig {
     /// When true, captchas will be automatically solved when detected. When false, use the solve endpoints to manually initiate solving.
@@ -1133,14 +1180,14 @@ pub struct SessionCreateParamsStealthConfig {
         skip_serializing_if = "Option::is_none"
     )]
     pub auto_captcha_solving: Option<bool>,
-    /// This flag will make the browser act more human-like by moving the mouse in a more natural way.
+    /// This flag will make the browser act more human-like by moving the mouse in a more natural way. Defaults to true.
     #[serde(
         rename = "humanizeInteractions",
         default,
         skip_serializing_if = "Option::is_none"
     )]
     pub humanize_interactions: Option<bool>,
-    /// This flag will skip the fingerprint generation for the session.
+    /// Skips fingerprint injection for the session.
     #[serde(
         rename = "skipFingerprintInjection",
         default,
@@ -1315,6 +1362,8 @@ pub struct SessionslistSession {
     pub signals: Vec<SessionslistSessionSignal>,
     /// Status of the session
     pub status: SessionslistSessionStatus,
+    /// The stealth settings the session ran with. `browserMode` says whether it used the Stealth browser.
+    pub stealth: SessionslistSessionStealth,
     /// Session timeout duration in milliseconds
     pub timeout: i64,
     /// URL for the session's WebSocket connection
@@ -1387,7 +1436,7 @@ pub struct SessionslistSession {
         skip_serializing_if = "Option::is_none"
     )]
     pub solve_captcha: Option<bool>,
-    /// Stealth configuration for the session
+    /// Deprecated. Read `stealth` instead; this field is removed on 2027-03-09.
     #[serde(
         rename = "stealthConfig",
         default,
@@ -1560,6 +1609,19 @@ impl std::fmt::Display for SessionslistSessionStatus {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SessionslistSessionStealth {
+    /// Solve CAPTCHAs as soon as they are detected; when false, start solving with the solve endpoints. Applies only when `solveCaptcha` is on. Default true.
+    #[serde(rename = "autoCaptchaSolving")]
+    pub auto_captcha_solving: bool,
+    /// Move the mouse and type the way a person does. Default true.
+    #[serde(rename = "humanizeInteractions")]
+    pub humanize_interactions: bool,
+    /// Apply no fingerprint, and launch without stealth instead of in the Stealth browser. Default false.
+    #[serde(rename = "skipFingerprintInjection")]
+    pub skip_fingerprint_injection: bool,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct SessionslistSessionDebugConfig {
     /// Whether interaction is allowed via the debug URL viewer. When false, the session viewer is view-only.
@@ -1656,14 +1718,14 @@ pub struct SessionslistSessionStealthConfig {
         skip_serializing_if = "Option::is_none"
     )]
     pub auto_captcha_solving: Option<bool>,
-    /// This flag will make the browser act more human-like by moving the mouse in a more natural way
+    /// This flag will make the browser act more human-like by moving the mouse in a more natural way. Defaults to true.
     #[serde(
         rename = "humanizeInteractions",
         default,
         skip_serializing_if = "Option::is_none"
     )]
     pub humanize_interactions: Option<bool>,
-    /// This flag will skip the fingerprint generation for the session.
+    /// Skips fingerprint injection for the session.
     #[serde(
         rename = "skipFingerprintInjection",
         default,
@@ -4068,6 +4130,21 @@ pub struct SessionLiveDetailsResponsePage {
     pub session_viewer_url: String,
     pub title: String,
     pub url: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SessionLiveStreamResponse {
+    /// View-only token for the WHEP endpoint. It can't send input or fetch Steel's ICE servers.
+    pub token: String,
+    /// When the token expires (ISO 8601). A stream that is already connected keeps playing after this time. Call the endpoint again for a new token.
+    #[serde(rename = "expiresAt")]
+    pub expires_at: String,
+    /// Session ID
+    #[serde(rename = "sessionId")]
+    pub session_id: String,
+    /// WHEP endpoint for the session's live video. POST an SDP offer here with the token as a Bearer token to receive the stream.
+    #[serde(rename = "whepUrl")]
+    pub whep_url: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -7833,6 +7910,8 @@ pub struct Session {
     pub signals: Vec<SessionSignal>,
     /// Status of the session
     pub status: SessionStatus,
+    /// The stealth settings the session ran with. `browserMode` says whether it used the Stealth browser.
+    pub stealth: SessionStealth,
     /// Session timeout duration in milliseconds
     pub timeout: i64,
     /// URL for the session's WebSocket connection
@@ -7905,7 +7984,7 @@ pub struct Session {
         skip_serializing_if = "Option::is_none"
     )]
     pub solve_captcha: Option<bool>,
-    /// Stealth configuration for the session
+    /// Deprecated. Read `stealth` instead; this field is removed on 2027-03-09.
     #[serde(
         rename = "stealthConfig",
         default,
@@ -8078,6 +8157,19 @@ impl std::fmt::Display for SessionStatus {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SessionStealth {
+    /// Solve CAPTCHAs as soon as they are detected; when false, start solving with the solve endpoints. Applies only when `solveCaptcha` is on. Default true.
+    #[serde(rename = "autoCaptchaSolving")]
+    pub auto_captcha_solving: bool,
+    /// Move the mouse and type the way a person does. Default true.
+    #[serde(rename = "humanizeInteractions")]
+    pub humanize_interactions: bool,
+    /// Apply no fingerprint, and launch without stealth instead of in the Stealth browser. Default false.
+    #[serde(rename = "skipFingerprintInjection")]
+    pub skip_fingerprint_injection: bool,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct SessionDebugConfig {
     /// Whether interaction is allowed via the debug URL viewer. When false, the session viewer is view-only.
@@ -8174,14 +8266,14 @@ pub struct SessionStealthConfig {
         skip_serializing_if = "Option::is_none"
     )]
     pub auto_captcha_solving: Option<bool>,
-    /// This flag will make the browser act more human-like by moving the mouse in a more natural way
+    /// This flag will make the browser act more human-like by moving the mouse in a more natural way. Defaults to true.
     #[serde(
         rename = "humanizeInteractions",
         default,
         skip_serializing_if = "Option::is_none"
     )]
     pub humanize_interactions: Option<bool>,
-    /// This flag will skip the fingerprint generation for the session.
+    /// Skips fingerprint injection for the session.
     #[serde(
         rename = "skipFingerprintInjection",
         default,
