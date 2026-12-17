@@ -8,7 +8,7 @@ import java.util.Optional
 import kotlin.io.path.name
 import kotlin.jvm.optionals.getOrNull
 
-/** Download all files from the session as a zip archive. */
+/** Download session files as a ZIP archive. */
 class FileDownloadArchiveParams
 private constructor(
     private val sessionId: String?,

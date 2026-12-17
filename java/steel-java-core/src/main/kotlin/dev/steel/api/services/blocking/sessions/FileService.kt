@@ -129,7 +129,7 @@ interface FileService {
     fun downloadArchive(sessionId: String, requestOptions: RequestOptions): HttpResponse =
         downloadArchive(sessionId, FileDownloadArchiveParams.none(), requestOptions)
 
-    /** Download all files from the session as a zip archive. */
+    /** Download session files as a ZIP archive. */
     @MustBeClosed
     fun downloadArchive(
         params: FileDownloadArchiveParams,
@@ -296,7 +296,7 @@ interface FileService {
         fun downloadArchive(sessionId: String, requestOptions: RequestOptions): HttpResponse =
             downloadArchive(sessionId, FileDownloadArchiveParams.none(), requestOptions)
 
-        /** Download all files from the session as a zip archive. */
+        /** Download session files as a ZIP archive. */
         @MustBeClosed
         fun downloadArchive(
             params: FileDownloadArchiveParams,

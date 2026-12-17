@@ -1485,6 +1485,7 @@ internal class ConformanceTest {
                 .sessions()
                 .create(
                     SessionCreateParams.builder()
+                        .idempotencyKey("idempotency-key")
                         .blockAds(true)
                         .caCertificates(listOf("string"))
                         .concurrency(-9007199254740991L)

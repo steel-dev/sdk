@@ -39,12 +39,18 @@ impl<'a> Sessions<'a> {
         }
     }
 
-    /// Creates a new session with the provided configuration.
+    /// Creates a new session with the provided configuration. Send an Idempotency-Key header to make retries safe.
     pub fn create(&self, params: SessionCreateParams) -> crate::Call<'a, crate::Session> {
         let client = self.client;
         crate::Call::new(async move {
             let mut request =
                 crate::client::Request::new(reqwest::Method::POST, "/v1/sessions".to_owned());
+            if let Some(value) = &params.idempotency_key {
+                request.headers.extend(crate::encoding::query(
+                    "idempotency-key",
+                    &serde_json::to_value(value)?,
+                ));
+            }
             let mut body = serde_json::Map::new();
             if let Some(value) = &params.block_ads {
                 body.insert("blockAds".to_owned(), serde_json::to_value(value)?);
@@ -607,7 +613,7 @@ pub struct SessionCreateParams {
     pub region: Option<serde_json::Value>,
     /// Session context data to be used in the created session. Sessions will start with an empty context by default.
     pub session_context: Option<SessionCreateParamsSessionContext>,
-    /// Deprecated. A session ID of your choice. Steel will reject it in a future release, because the ID that Steel generates records where the session runs. Omit it, use the `id` in the response, and put your own ID in `metadata`.
+    /// Deprecated. A session ID of your choice. Steel will reject it in a future release, because the ID that Steel generates records where the session runs. Omit it and use the `id` in the response. To map sessions to your own records, put your ID in `metadata`. To retry a create without making a duplicate session, send an Idempotency-Key header instead.
     pub session_id: Option<String>,
     /// Enable automatic captcha solving. Default is false.
     pub solve_captcha: Option<bool>,
@@ -621,6 +627,8 @@ pub struct SessionCreateParams {
     pub use_proxy: Option<serde_json::Value>,
     /// Custom user agent string for the browser session
     pub user_agent: Option<String>,
+    /// A unique value of 1-128 characters, the same on every retry of one create. A retry with the same key and body returns the first request's session, with 201 and the header `Idempotent-Replayed: true`. While the first request runs, a retry gets 409 `idempotency_in_progress` with Retry-After; the same key with a different body gets 422 `idempotency_key_reused`. Keys belong to your organization and are kept 24 hours.
+    pub idempotency_key: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

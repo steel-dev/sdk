@@ -67,7 +67,10 @@ interface SessionServiceAsync {
 
     fun files(): FileServiceAsync
 
-    /** Creates a new session with the provided configuration. */
+    /**
+     * Creates a new session with the provided configuration. Send an Idempotency-Key header to make
+     * retries safe.
+     */
     fun create(
         params: SessionCreateParams,
         requestOptions: RequestOptions,
@@ -616,7 +619,10 @@ interface SessionServiceAsync {
 
         fun files(): FileServiceAsync.WithRawResponse
 
-        /** Creates a new session with the provided configuration. */
+        /**
+         * Creates a new session with the provided configuration. Send an Idempotency-Key header to
+         * make retries safe.
+         */
         fun create(
             params: SessionCreateParams,
             requestOptions: RequestOptions,

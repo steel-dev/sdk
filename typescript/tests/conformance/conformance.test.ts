@@ -633,6 +633,7 @@ describe('conformance', () => {
   test('sessions.create/full', () =>
     conform('sessions.create/full', make, async (client) =>
       client.sessions.create({
+        'idempotency-key': 'idempotency-key',
         blockAds: true,
         caCertificates: ['string'],
         concurrency: -9007199254740991,

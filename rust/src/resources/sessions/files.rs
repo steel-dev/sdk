@@ -59,7 +59,7 @@ impl<'a> SessionsFiles<'a> {
         })
     }
 
-    /// Download all files from the session as a zip archive.
+    /// Download session files as a ZIP archive.
     pub fn download_archive(&self, session_id: &str) -> crate::Call<'a, bytes::Bytes> {
         let client = self.client;
         let path = format!(

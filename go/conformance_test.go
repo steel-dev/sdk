@@ -1288,9 +1288,10 @@ func TestConformanceSessionsCreateFull(t *testing.T) {
 				HumanizeInteractions:     steel.F(true),
 				SkipFingerprintInjection: steel.F(true),
 			}),
-			Timeout:   steel.F(int64(-9007199254740991)),
-			UseProxy:  steel.F[any](true),
-			UserAgent: steel.F("userAgent"),
+			Timeout:        steel.F(int64(-9007199254740991)),
+			UseProxy:       steel.F[any](true),
+			UserAgent:      steel.F("userAgent"),
+			IdempotencyKey: steel.F("idempotency-key"),
 		})
 		return conformance.JSON(res), err
 	})

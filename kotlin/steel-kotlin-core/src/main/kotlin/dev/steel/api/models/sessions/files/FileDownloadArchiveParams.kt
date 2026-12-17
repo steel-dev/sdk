@@ -6,7 +6,7 @@ import dev.steel.api.core.http.QueryParams
 import java.util.Objects
 import kotlin.io.path.name
 
-/** Download all files from the session as a zip archive. */
+/** Download session files as a ZIP archive. */
 class FileDownloadArchiveParams
 private constructor(
     private val sessionId: String?,

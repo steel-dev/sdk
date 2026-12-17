@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.26.0 (2026-12-17)
+
+- Updated the docs of `client.sessions.create`.
+- Added `client.sessions.create` header `idempotency-key`.
+- Updated the docs of `client.sessions.create` body `sessionId`.
+- Updated the docs of `client.sessions.files.download_archive`.
+- Updated the generator and the runtimes.
+
 ## 0.25.0 (2026-12-13)
 
 - Updated the docs of `client.sessions.cost`.

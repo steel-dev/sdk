@@ -48,7 +48,7 @@ export class Files extends APIResource {
   }
 
   /**
-   * Download all files from the session as a zip archive.
+   * Download session files as a ZIP archive.
    */
   downloadArchive(sessionId: string, options?: Core.RequestOptions): Core.APIPromise<Response> {
     return this._client.get(`/v1/sessions/${encodeURIComponent(sessionId)}/files.zip`, {

@@ -123,6 +123,7 @@ describe('resource sessions', () => {
           timeout: -9007199254740991,
           useProxy: true,
           userAgent: 'userAgent',
+          'idempotency-key': 'idempotency-key',
         },
         { path: '/_steel_unknown_path' },
       ),

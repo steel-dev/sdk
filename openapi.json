@@ -4037,7 +4037,7 @@
           },
           "sessionId": {
             "deprecated": true,
-            "description": "Deprecated. A session ID of your choice. Steel will reject it in a future release, because the ID that Steel generates records where the session runs. Omit it, use the `id` in the response, and put your own ID in `metadata`.",
+            "description": "Deprecated. A session ID of your choice. Steel will reject it in a future release, because the ID that Steel generates records where the session runs. Omit it and use the `id` in the response. To map sessions to your own records, put your ID in `metadata`. To retry a create without making a duplicate session, send an Idempotency-Key header instead.",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "type": "string"
@@ -14912,8 +14912,19 @@
         }
       },
       "post": {
-        "description": "Creates a new session with the provided configuration.",
+        "description": "Creates a new session with the provided configuration. Send an Idempotency-Key header to make retries safe.",
         "operationId": "create_session",
+        "parameters": [
+          {
+            "description": "A unique value of 1-128 characters, the same on every retry of one create. A retry with the same key and body returns the first request's session, with 201 and the header `Idempotent-Replayed: true`. While the first request runs, a retry gets 409 `idempotency_in_progress` with Retry-After; the same key with a different body gets 422 `idempotency_key_reused`. Keys belong to your organization and are kept 24 hours.",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -17703,7 +17714,7 @@
     },
     "/v1/sessions/{sessionId}/files.zip": {
       "get": {
-        "description": "Download all files from the session as a zip archive.",
+        "description": "Download session files as a ZIP archive.",
         "operationId": "download_archive",
         "parameters": [
           {
@@ -17757,7 +17768,37 @@
             },
             "description": "An error response from the API"
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "An error response from the API"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "An error response from the API"
+          },
           "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "An error response from the API"
+          },
+          "503": {
             "content": {
               "application/json": {
                 "schema": {

@@ -67,7 +67,10 @@ interface SessionService {
 
     fun files(): FileService
 
-    /** Creates a new session with the provided configuration. */
+    /**
+     * Creates a new session with the provided configuration. Send an Idempotency-Key header to make
+     * retries safe.
+     */
     fun create(params: SessionCreateParams, requestOptions: RequestOptions): Session
 
     /** @see create */
@@ -527,7 +530,10 @@ interface SessionService {
 
         fun files(): FileService.WithRawResponse
 
-        /** Creates a new session with the provided configuration. */
+        /**
+         * Creates a new session with the provided configuration. Send an Idempotency-Key header to
+         * make retries safe.
+         */
         @MustBeClosed
         fun create(
             params: SessionCreateParams,

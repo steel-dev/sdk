@@ -97,7 +97,7 @@ func (r *SessionFileService) Download(ctx context.Context, sessionID string, pat
 	return res, err
 }
 
-// Download all files from the session as a zip archive.
+// Download session files as a ZIP archive.
 func (r *SessionFileService) DownloadArchive(ctx context.Context, sessionID string, opts ...option.RequestOption) (res *http.Response, err error) {
 	opts = slices.Concat(r.Options, opts)
 	opts = append([]option.RequestOption{option.WithHeader("Accept", "application/zip")}, opts...)

@@ -40,15 +40,19 @@ export class Sessions extends APIResource {
   files: FilesAPI.Files = new FilesAPI.Files(this._client);
 
   /**
-   * Creates a new session with the provided configuration.
+   * Creates a new session with the provided configuration. Send an Idempotency-Key
+   * header to make retries safe.
    */
-  create(body?: SessionCreateParams, options?: Core.RequestOptions): Core.APIPromise<Session>;
-  create(options?: Core.RequestOptions): Core.APIPromise<Session>;
-  create(
-    body: SessionCreateParams | Core.RequestOptions = {},
-    options?: Core.RequestOptions,
-  ): Core.APIPromise<Session> {
-    return this._client.post('/v1/sessions', { body, ...options });
+  create(params: SessionCreateParams = {}, options?: Core.RequestOptions): Core.APIPromise<Session> {
+    const { 'idempotency-key': idempotencyKey, ...body } = params;
+    return this._client.post('/v1/sessions', {
+      body,
+      ...options,
+      headers: {
+        ...(idempotencyKey != null ? { 'idempotency-key': idempotencyKey } : undefined),
+        ...options?.headers,
+      },
+    });
   }
 
   /**
@@ -62,14 +66,7 @@ export class Sessions extends APIResource {
    * Fetches all active sessions for the current organization.
    */
   list(
-    query?: SessionListParams,
-    options?: Core.RequestOptions,
-  ): Core.PagePromise<SessionslistSessionsSessionsCursor, Sessionslist.Session>;
-  list(
-    options?: Core.RequestOptions,
-  ): Core.PagePromise<SessionslistSessionsSessionsCursor, Sessionslist.Session>;
-  list(
-    query: SessionListParams | Core.RequestOptions = {},
+    query: SessionListParams = {},
     options?: Core.RequestOptions,
   ): Core.PagePromise<SessionslistSessionsSessionsCursor, Sessionslist.Session> {
     return this._client.getAPIList('/v1/sessions', SessionslistSessionsSessionsCursor, { query, ...options });
@@ -3237,192 +3234,197 @@ export interface SessionUpdateMetadataResponse {
 
 export interface SessionCreateParams {
   /**
-   * Block ads in the browser session. Default is true.
+   * Body param: Block ads in the browser session. Default is true.
    */
   blockAds?: boolean;
 
   /**
-   * PEM-encoded root CA certificates to trust in this session. THIS IS CURRENTLY AN
-   * EXPERIMENTAL FEATURE.
+   * Body param: PEM-encoded root CA certificates to trust in this session. THIS IS
+   * CURRENTLY AN EXPERIMENTAL FEATURE.
    */
   caCertificates?: Array<string>;
 
   /**
-   * Number of sessions to create concurrently (check your plan limit)
+   * Body param: Number of sessions to create concurrently (check your plan limit)
    */
   concurrency?: number;
 
   /**
-   * Configuration for session credentials. Set enabled to false to disable
-   * credentials, including those inherited from a profile. Credentials are opt-in at
-   * creation; only credentials-enabled sessions can have credentials attached later
-   * (otherwise 409 `credentials_not_enabled`).
+   * Body param: Configuration for session credentials. Set enabled to false to
+   * disable credentials, including those inherited from a profile. Credentials are
+   * opt-in at creation; only credentials-enabled sessions can have credentials
+   * attached later (otherwise 409 `credentials_not_enabled`).
    */
   credentials?: SessionCreateParams.Credentials;
 
   /**
-   * Configuration for the debug URL and session viewer. Controls interaction
-   * capabilities, cursor visibility, and other debug-related settings.
+   * Body param: Configuration for the debug URL and session viewer. Controls
+   * interaction capabilities, cursor visibility, and other debug-related settings.
    */
   debugConfig?: SessionCreateParams.DebugConfig;
 
   /**
-   * Device configuration for the session. Specify 'mobile' for mobile device
-   * fingerprints and configurations.
+   * Body param: Device configuration for the session. Specify 'mobile' for mobile
+   * device fingerprints and configurations.
    */
   deviceConfig?: SessionCreateParams.DeviceConfig;
 
   /**
-   * Viewport and browser window dimensions for the session. Mobile sessions require
-   * dimensions of at least 508x1074; smaller mobile dimensions are rejected with a
-   * 400 response.
+   * Body param: Viewport and browser window dimensions for the session. Mobile
+   * sessions require dimensions of at least 508x1074; smaller mobile dimensions are
+   * rejected with a 400 response.
    */
   dimensions?: SessionCreateParams.Dimensions;
 
   /**
-   * Enable experimental features for the session.
+   * Body param: Enable experimental features for the session.
    */
   experimentalFeatures?: Array<string>;
 
   /**
-   * Array of extension IDs to install in the session. Use ['all_ext'] to install all
-   * uploaded extensions. With ['all_ext'], if several uploads share a name, only the
-   * most recently uploaded one is installed. A session can load at most 5
-   * extensions.
+   * Body param: Array of extension IDs to install in the session. Use ['all_ext'] to
+   * install all uploaded extensions. With ['all_ext'], if several uploads share a
+   * name, only the most recently uploaded one is installed. A session can load at
+   * most 5 extensions.
    */
   extensionIds?: Array<string>;
 
   /**
-   * Launch the browser in fullscreen mode, covering the full screen with no Chrome
-   * UI. Default is false.
+   * Body param: Launch the browser in fullscreen mode, covering the full screen with
+   * no Chrome UI. Default is false.
    */
   fullscreen?: boolean;
 
   /**
-   * Enable headless browser mode (disable Headful mode)
+   * Body param: Enable headless browser mode (disable Headful mode)
    */
   headless?: boolean;
 
   /**
-   * Inactivity timeout in milliseconds. When set, the session is released if no CDP
-   * command or remote input is received for this duration, even if `timeout` has not
-   * yet elapsed. Note that `timeout` remains the hard cap on session lifetime: if
-   * `inactivityTimeout` is greater than or equal to the effective `timeout`, it has
-   * no effect since `timeout` always elapses first. Omit to disable.
+   * Body param: Inactivity timeout in milliseconds. When set, the session is
+   * released if no CDP command or remote input is received for this duration, even
+   * if `timeout` has not yet elapsed. Note that `timeout` remains the hard cap on
+   * session lifetime: if `inactivityTimeout` is greater than or equal to the
+   * effective `timeout`, it has no effect since `timeout` always elapses first. Omit
+   * to disable.
    */
   inactivityTimeout?: number;
 
   /**
-   * @deprecated Deprecated. Selenium sessions are no longer supported, and a request
-   * that sets this to true is rejected with 400. Connect over CDP with Playwright or
-   * Puppeteer instead.
+   * @deprecated Body param: Deprecated. Selenium sessions are no longer supported,
+   * and a request that sets this to true is rejected with 400. Connect over CDP with
+   * Playwright or Puppeteer instead.
    */
   isSelenium?: boolean;
 
   /**
-   * Customer-defined flat metadata: up to 50 keys and 8192 UTF-8 JSON bytes. Keys
-   * must start with a letter, use only letters, digits, underscores, dots or
-   * hyphens, and be at most 64 characters; steel\_ is reserved. Values are strings
-   * (up to 1024 characters, valid Unicode without NUL), finite numbers or booleans.
-   * Numbers and booleans are stored as strings, so 3 and "3" are the same value.
+   * Body param: Customer-defined flat metadata: up to 50 keys and 8192 UTF-8 JSON
+   * bytes. Keys must start with a letter, use only letters, digits, underscores,
+   * dots or hyphens, and be at most 64 characters; steel\_ is reserved. Values are
+   * strings (up to 1024 characters, valid Unicode without NUL), finite numbers or
+   * booleans. Numbers and booleans are stored as strings, so 3 and "3" are the same
+   * value.
    */
   metadata?: { [key: string]: string | number | boolean };
 
   /**
-   * The namespace the session should be created against. Defaults to "default".
+   * Body param: The namespace the session should be created against. Defaults to
+   * "default".
    */
   namespace?: string;
 
   /**
-   * Enable bandwidth optimizations. Passing true enables all flags (except
-   * hosts/patterns). Object allows granular control.
+   * Body param: Enable bandwidth optimizations. Passing true enables all flags
+   * (except hosts/patterns). Object allows granular control.
    */
   optimizeBandwidth?: boolean | SessionCreateParams.UnionMember1;
 
   /**
-   * This flag will persist the user profile for the session.
+   * Body param: This flag will persist the user profile for the session.
    */
   persistProfile?: boolean;
 
   /**
-   * This flag will set the profile for the session.
+   * Body param: This flag will set the profile for the session.
    */
   profileId?: string;
 
   /**
-   * The project to create the session in. When provided, the session namespace is
-   * resolved from the project.
+   * Body param: The project to create the session in. When provided, the session
+   * namespace is resolved from the project.
    */
   projectId?: string;
 
   /**
-   * Custom proxy URL for the browser session. Overrides useProxy, disabling
-   * Steel-provided proxies in favor of your specified proxy. Format:
+   * Body param: Custom proxy URL for the browser session. Overrides useProxy,
+   * disabling Steel-provided proxies in favor of your specified proxy. Format:
    * http(s)://username:password@hostname:port or
    * socks5://username:password@hostname:port
    */
   proxyUrl?: string;
 
   /**
-   * Record the headful session for playback after it ends. Default is true.
-   * Disabling recording does not affect live WHEP viewing.
+   * Body param: Record the headful session for playback after it ends. Default is
+   * true. Disabling recording does not affect live WHEP viewing.
    */
   recording?: boolean;
 
   /**
-   * The desired region for the session. Sessions are only scheduled in regions with
-   * live capacity; any other region returns 400 listing the regions available right
-   * now. Recognized codes: us-east, us-west, us-central, eu-west, eu-central,
-   * ap-northeast, ap-southeast, sa-east. Legacy codes (iad, lax, ord) are also
-   * accepted.
+   * Body param: The desired region for the session. Sessions are only scheduled in
+   * regions with live capacity; any other region returns 400 listing the regions
+   * available right now. Recognized codes: us-east, us-west, us-central, eu-west,
+   * eu-central, ap-northeast, ap-southeast, sa-east. Legacy codes (iad, lax, ord)
+   * are also accepted.
    */
   region?: unknown;
 
   /**
-   * Session context data to be used in the created session. Sessions will start with
-   * an empty context by default.
+   * Body param: Session context data to be used in the created session. Sessions
+   * will start with an empty context by default.
    */
   sessionContext?: SessionCreateParams.SessionContext;
 
   /**
-   * @deprecated Deprecated. A session ID of your choice. Steel will reject it in a
-   * future release, because the ID that Steel generates records where the session
-   * runs. Omit it, use the `id` in the response, and put your own ID in `metadata`.
+   * @deprecated Body param: Deprecated. A session ID of your choice. Steel will
+   * reject it in a future release, because the ID that Steel generates records where
+   * the session runs. Omit it and use the `id` in the response. To map sessions to
+   * your own records, put your ID in `metadata`. To retry a create without making a
+   * duplicate session, send an Idempotency-Key header instead.
    */
   sessionId?: string;
 
   /**
-   * Enable automatic captcha solving. Default is false.
+   * Body param: Enable automatic captcha solving. Default is false.
    */
   solveCaptcha?: boolean;
 
   /**
-   * Stealth for the session. `true` uses the Stealth browser with human-like input
-   * and automatic CAPTCHA solving. `false` turns all three off and applies no
-   * fingerprint. An object changes only the settings it names and keeps the rest of
-   * `true`, e.g. `{ autoCaptchaSolving: false }`. When omitted, verified
+   * Body param: Stealth for the session. `true` uses the Stealth browser with
+   * human-like input and automatic CAPTCHA solving. `false` turns all three off and
+   * applies no fingerprint. An object changes only the settings it names and keeps
+   * the rest of `true`, e.g. `{ autoCaptchaSolving: false }`. When omitted, verified
    * organizations get `true`, except that a reused profile keeps the browser it was
    * saved with.
    */
   stealth?: boolean | SessionCreateParams.Options;
 
   /**
-   * @deprecated Deprecated. Use `stealth` instead; this stops working on 2027-03-09.
-   * Until then, a request that sets any of these fields keeps the browser it got
-   * before and `stealth` is ignored. `humanizeInteractions` is on unless set to
-   * false.
+   * @deprecated Body param: Deprecated. Use `stealth` instead; this stops working on
+   * 2027-03-09. Until then, a request that sets any of these fields keeps the
+   * browser it got before and `stealth` is ignored. `humanizeInteractions` is on
+   * unless set to false.
    */
   stealthConfig?: SessionCreateParams.StealthConfig;
 
   /**
-   * Session timeout duration in milliseconds. Default is 300000 (5 minutes). On
-   * Launch and Scale, a value over the plan's maximum runs at the maximum; the
-   * response's `timeout` shows the value used.
+   * Body param: Session timeout duration in milliseconds. Default is 300000 (5
+   * minutes). On Launch and Scale, a value over the plan's maximum runs at the
+   * maximum; the response's `timeout` shows the value used.
    */
   timeout?: number;
 
   /**
-   * Simple boolean to enable/disable Steel proxies
+   * Body param: Simple boolean to enable/disable Steel proxies
    */
   useProxy?:
     | boolean
@@ -3432,9 +3434,19 @@ export interface SessionCreateParams {
     | unknown;
 
   /**
-   * Custom user agent string for the browser session
+   * Body param: Custom user agent string for the browser session
    */
   userAgent?: string;
+
+  /**
+   * Header param: A unique value of 1-128 characters, the same on every retry of one
+   * create. A retry with the same key and body returns the first request's session,
+   * with 201 and the header `Idempotent-Replayed: true`. While the first request
+   * runs, a retry gets 409 `idempotency_in_progress` with Retry-After; the same key
+   * with a different body gets 422 `idempotency_key_reused`. Keys belong to your
+   * organization and are kept 24 hours.
+   */
+  'idempotency-key'?: string;
 }
 
 export namespace SessionCreateParams {

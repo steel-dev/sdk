@@ -33,13 +33,26 @@ import java.util.Optional
 import kotlin.io.path.name
 import kotlin.jvm.optionals.getOrNull
 
-/** Creates a new session with the provided configuration. */
+/**
+ * Creates a new session with the provided configuration. Send an Idempotency-Key header to make
+ * retries safe.
+ */
 class SessionCreateParams
 private constructor(
+    private val idempotencyKey: String?,
     private val body: Body,
     private val additionalHeaders: Headers,
     private val additionalQueryParams: QueryParams,
 ) : Params {
+
+    /**
+     * A unique value of 1-128 characters, the same on every retry of one create. A retry with the
+     * same key and body returns the first request's session, with 201 and the header
+     * `Idempotent-Replayed: true`. While the first request runs, a retry gets 409
+     * `idempotency_in_progress` with Retry-After; the same key with a different body gets 422
+     * `idempotency_key_reused`. Keys belong to your organization and are kept 24 hours.
+     */
+    fun idempotencyKey(): Optional<String> = Optional.ofNullable(idempotencyKey)
 
     /** Block ads in the browser session. Default is true. */
     fun blockAds(): Optional<Boolean> = body.blockAds()
@@ -165,8 +178,9 @@ private constructor(
 
     /**
      * Deprecated. A session ID of your choice. Steel will reject it in a future release, because
-     * the ID that Steel generates records where the session runs. Omit it, use the `id` in the
-     * response, and put your own ID in `metadata`.
+     * the ID that Steel generates records where the session runs. Omit it and use the `id` in the
+     * response. To map sessions to your own records, put your ID in `metadata`. To retry a create
+     * without making a duplicate session, send an Idempotency-Key header instead.
      */
     @Deprecated("deprecated")
     @Suppress("DEPRECATION")
@@ -285,16 +299,37 @@ private constructor(
     /** A builder for [SessionCreateParams]. */
     class Builder internal constructor() {
 
+        private var idempotencyKey: String? = null
         private var body: Body.Builder = Body.builder()
         private var additionalHeaders: Headers.Builder = Headers.builder()
         private var additionalQueryParams: QueryParams.Builder = QueryParams.builder()
 
         @JvmSynthetic
         internal fun from(sessionCreateParams: SessionCreateParams) = apply {
+            this.idempotencyKey = sessionCreateParams.idempotencyKey
             this.body = sessionCreateParams.body.toBuilder()
             this.additionalHeaders = sessionCreateParams.additionalHeaders.toBuilder()
             this.additionalQueryParams = sessionCreateParams.additionalQueryParams.toBuilder()
         }
+
+        /**
+         * A unique value of 1-128 characters, the same on every retry of one create. A retry with
+         * the same key and body returns the first request's session, with 201 and the header
+         * `Idempotent-Replayed: true`. While the first request runs, a retry gets 409
+         * `idempotency_in_progress` with Retry-After; the same key with a different body gets 422
+         * `idempotency_key_reused`. Keys belong to your organization and are kept 24 hours.
+         */
+        fun idempotencyKey(idempotencyKey: String?) = apply { this.idempotencyKey = idempotencyKey }
+
+        /**
+         * A unique value of 1-128 characters, the same on every retry of one create. A retry with
+         * the same key and body returns the first request's session, with 201 and the header
+         * `Idempotent-Replayed: true`. While the first request runs, a retry gets 409
+         * `idempotency_in_progress` with Retry-After; the same key with a different body gets 422
+         * `idempotency_key_reused`. Keys belong to your organization and are kept 24 hours.
+         */
+        fun idempotencyKey(idempotencyKey: Optional<String>) =
+            idempotencyKey(idempotencyKey.getOrNull())
 
         fun body(body: Body) = apply { this.body = body.toBuilder() }
 
@@ -618,8 +653,10 @@ private constructor(
 
         /**
          * Deprecated. A session ID of your choice. Steel will reject it in a future release,
-         * because the ID that Steel generates records where the session runs. Omit it, use the `id`
-         * in the response, and put your own ID in `metadata`.
+         * because the ID that Steel generates records where the session runs. Omit it and use the
+         * `id` in the response. To map sessions to your own records, put your ID in `metadata`. To
+         * retry a create without making a duplicate session, send an Idempotency-Key header
+         * instead.
          */
         @Deprecated("deprecated")
         @Suppress("DEPRECATION")
@@ -627,8 +664,10 @@ private constructor(
 
         /**
          * Deprecated. A session ID of your choice. Steel will reject it in a future release,
-         * because the ID that Steel generates records where the session runs. Omit it, use the `id`
-         * in the response, and put your own ID in `metadata`.
+         * because the ID that Steel generates records where the session runs. Omit it and use the
+         * `id` in the response. To map sessions to your own records, put your ID in `metadata`. To
+         * retry a create without making a duplicate session, send an Idempotency-Key header
+         * instead.
          */
         @Deprecated("deprecated")
         @Suppress("DEPRECATION")
@@ -857,6 +896,7 @@ private constructor(
 
         fun build(): SessionCreateParams =
             SessionCreateParams(
+                idempotencyKey,
                 body.build(),
                 additionalHeaders.build(),
                 additionalQueryParams.build(),
@@ -865,7 +905,13 @@ private constructor(
 
     fun _body(): Body = body
 
-    override fun _headers(): Headers = additionalHeaders
+    override fun _headers(): Headers =
+        Headers.builder()
+            .apply {
+                idempotencyKey?.let { put("idempotency-key", it) }
+                putAll(additionalHeaders)
+            }
+            .build()
 
     override fun _queryParams(): QueryParams = additionalQueryParams
 
@@ -1154,8 +1200,10 @@ private constructor(
 
         /**
          * Deprecated. A session ID of your choice. Steel will reject it in a future release,
-         * because the ID that Steel generates records where the session runs. Omit it, use the `id`
-         * in the response, and put your own ID in `metadata`.
+         * because the ID that Steel generates records where the session runs. Omit it and use the
+         * `id` in the response. To map sessions to your own records, put your ID in `metadata`. To
+         * retry a create without making a duplicate session, send an Idempotency-Key header
+         * instead.
          */
         @Deprecated("deprecated")
         @Suppress("DEPRECATION")
@@ -1705,8 +1753,10 @@ private constructor(
 
             /**
              * Deprecated. A session ID of your choice. Steel will reject it in a future release,
-             * because the ID that Steel generates records where the session runs. Omit it, use the
-             * `id` in the response, and put your own ID in `metadata`.
+             * because the ID that Steel generates records where the session runs. Omit it and use
+             * the `id` in the response. To map sessions to your own records, put your ID in
+             * `metadata`. To retry a create without making a duplicate session, send an
+             * Idempotency-Key header instead.
              */
             @Deprecated("deprecated")
             @Suppress("DEPRECATION")
@@ -1714,8 +1764,10 @@ private constructor(
 
             /**
              * Deprecated. A session ID of your choice. Steel will reject it in a future release,
-             * because the ID that Steel generates records where the session runs. Omit it, use the
-             * `id` in the response, and put your own ID in `metadata`.
+             * because the ID that Steel generates records where the session runs. Omit it and use
+             * the `id` in the response. To map sessions to your own records, put your ID in
+             * `metadata`. To retry a create without making a duplicate session, send an
+             * Idempotency-Key header instead.
              */
             @Deprecated("deprecated")
             @Suppress("DEPRECATION")
@@ -14820,13 +14872,15 @@ private constructor(
         }
 
         return other is SessionCreateParams &&
+            this.idempotencyKey == other.idempotencyKey &&
             this.body == other.body &&
             this.additionalHeaders == other.additionalHeaders &&
             this.additionalQueryParams == other.additionalQueryParams
     }
 
-    override fun hashCode(): Int = Objects.hash(body, additionalHeaders, additionalQueryParams)
+    override fun hashCode(): Int =
+        Objects.hash(idempotencyKey, body, additionalHeaders, additionalQueryParams)
 
     override fun toString() =
-        "SessionCreateParams{body=$body, additionalHeaders=$additionalHeaders, additionalQueryParams=$additionalQueryParams}"
+        "SessionCreateParams{idempotencyKey=$idempotencyKey, body=$body, additionalHeaders=$additionalHeaders, additionalQueryParams=$additionalQueryParams}"
 }

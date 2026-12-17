@@ -130,7 +130,7 @@ interface FileServiceAsync {
     suspend fun downloadArchive(sessionId: String, requestOptions: RequestOptions): HttpResponse =
         downloadArchive(sessionId, FileDownloadArchiveParams.none(), requestOptions)
 
-    /** Download all files from the session as a zip archive. */
+    /** Download session files as a ZIP archive. */
     suspend fun downloadArchive(
         params: FileDownloadArchiveParams,
         requestOptions: RequestOptions,
@@ -291,7 +291,7 @@ interface FileServiceAsync {
         ): HttpResponse =
             downloadArchive(sessionId, FileDownloadArchiveParams.none(), requestOptions)
 
-        /** Download all files from the session as a zip archive. */
+        /** Download session files as a ZIP archive. */
         suspend fun downloadArchive(
             params: FileDownloadArchiveParams,
             requestOptions: RequestOptions,

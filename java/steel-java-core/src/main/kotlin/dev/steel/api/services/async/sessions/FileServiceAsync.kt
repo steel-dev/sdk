@@ -151,7 +151,7 @@ interface FileServiceAsync {
     ): CompletableFuture<HttpResponse> =
         downloadArchive(sessionId, FileDownloadArchiveParams.none(), requestOptions)
 
-    /** Download all files from the session as a zip archive. */
+    /** Download session files as a ZIP archive. */
     fun downloadArchive(
         params: FileDownloadArchiveParams,
         requestOptions: RequestOptions,
@@ -330,7 +330,7 @@ interface FileServiceAsync {
         ): CompletableFuture<HttpResponse> =
             downloadArchive(sessionId, FileDownloadArchiveParams.none(), requestOptions)
 
-        /** Download all files from the session as a zip archive. */
+        /** Download session files as a ZIP archive. */
         fun downloadArchive(
             params: FileDownloadArchiveParams,
             requestOptions: RequestOptions,

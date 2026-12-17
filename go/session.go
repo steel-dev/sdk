@@ -48,11 +48,15 @@ func NewSessionService(opts ...option.RequestOption) (r *SessionService) {
 	return
 }
 
-// Creates a new session with the provided configuration.
-func (r *SessionService) New(ctx context.Context, body SessionNewParams, opts ...option.RequestOption) (res *Session, err error) {
+// Creates a new session with the provided configuration. Send an
+// Idempotency-Key header to make retries safe.
+func (r *SessionService) New(ctx context.Context, params SessionNewParams, opts ...option.RequestOption) (res *Session, err error) {
+	if params.IdempotencyKey.Present {
+		opts = append(opts, option.WithHeader("idempotency-key", fmt.Sprintf("%v", params.IdempotencyKey)))
+	}
 	opts = slices.Concat(r.Options, opts)
 	path := "v1/sessions"
-	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, params, &res, opts...)
 	return res, err
 }
 
@@ -140,7 +144,9 @@ type SessionNewParams struct {
 	SessionContext param.Field[SessionNewParamsSessionContext] `json:"sessionContext"`
 	// Deprecated. A session ID of your choice. Steel will reject it in a future
 	// release, because the ID that Steel generates records where the session runs.
-	// Omit it, use the `id` in the response, and put your own ID in `metadata`.
+	// Omit it and use the `id` in the response. To map sessions to your own
+	// records, put your ID in `metadata`. To retry a create without making a
+	// duplicate session, send an Idempotency-Key header instead.
 	SessionID param.Field[string] `json:"sessionId" format:"uuid"`
 	// Enable automatic captcha solving. Default is false.
 	SolveCaptcha param.Field[bool] `json:"solveCaptcha"`
@@ -163,6 +169,13 @@ type SessionNewParams struct {
 	UseProxy param.Field[interface{}] `json:"useProxy"`
 	// Custom user agent string for the browser session
 	UserAgent param.Field[string] `json:"userAgent"`
+	// A unique value of 1-128 characters, the same on every retry of one create. A
+	// retry with the same key and body returns the first request's session, with
+	// 201 and the header `Idempotent-Replayed: true`. While the first request runs,
+	// a retry gets 409 `idempotency_in_progress` with Retry-After; the same key
+	// with a different body gets 422 `idempotency_key_reused`. Keys belong to your
+	// organization and are kept 24 hours.
+	IdempotencyKey param.Field[string] `header:"idempotency-key"`
 }
 
 func (r SessionNewParams) MarshalJSON() (data []byte, err error) {
